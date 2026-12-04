@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../providers/community_provider.dart';
+import '../main_navigation_screen.dart';
 
 class PostWinScreen extends StatefulWidget {
   const PostWinScreen({super.key});
@@ -14,9 +15,21 @@ class _PostWinScreenState extends State<PostWinScreen> {
   final _titleController = TextEditingController();
   final _contentController = TextEditingController();
   bool _isSubmitting = false;
+  VoidCallback? _restoreBottomBar;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _restoreBottomBar ??= MainNavigationScreen.hideBottomBar(context);
+      }
+    });
+  }
 
   @override
   void dispose() {
+    _restoreBottomBar?.call();
     _titleController.dispose();
     _contentController.dispose();
     super.dispose();

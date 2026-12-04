@@ -8,15 +8,18 @@ class CommunityProvider with ChangeNotifier {
   List<CommunityWin> _wins = [];
   bool _isLoading = false;
   String? _errorMessage;
+  final Set<String> _likingWinIds = {};
 
   List<CommunityWin> get wins => _wins;
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
 
-  Future<void> fetchWins() async {
-    _isLoading = true;
-    _errorMessage = null;
-    notifyListeners();
+  Future<void> fetchWins({bool silent = false}) async {
+    if (!silent) {
+      _isLoading = true;
+      _errorMessage = null;
+      notifyListeners();
+    }
 
     try {
       final response = await ApiClient.get(Endpoints.communityWins);
@@ -66,12 +69,65 @@ class CommunityProvider with ChangeNotifier {
   }
 
   Future<void> likeWin(String winId) async {
+    if (_likingWinIds.contains(winId)) return;
+    final index = _wins.indexWhere((w) => w.id == winId);
+    if (index == -1) return;
+
+    final previous = _wins[index];
+    final nextLiked = !previous.likedByMe;
+    final nextLikes = (previous.likes + (nextLiked ? 1 : -1)).clamp(0, 1 << 30);
+
+    _likingWinIds.add(winId);
+    _wins[index] = previous.copyWith(
+      likedByMe: nextLiked,
+      likes: nextLikes,
+    );
+    notifyListeners();
+
     try {
       final response = await ApiClient.post('${Endpoints.communityWins}/$winId/like');
-      if (response.statusCode == 200) {
-        await fetchWins();
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        try {
+          final decoded = jsonDecode(response.body);
+          final payload = decoded is Map<String, dynamic>
+              ? (decoded['data'] is Map<String, dynamic>
+                  ? decoded['data'] as Map<String, dynamic>
+                  : decoded)
+              : null;
+          if (payload != null) {
+            final currentIndex = _wins.indexWhere((w) => w.id == winId);
+            if (currentIndex != -1) {
+              final serverLikes = payload['likes'];
+              final serverLiked = payload['likedByMe'];
+              final parsedLikes = serverLikes is int
+                  ? serverLikes
+                  : int.tryParse(serverLikes?.toString() ?? '');
+              _wins[currentIndex] = _wins[currentIndex].copyWith(
+                likes: parsedLikes ?? _wins[currentIndex].likes,
+                likedByMe: serverLiked is bool
+                    ? serverLiked
+                    : _wins[currentIndex].likedByMe,
+              );
+              notifyListeners();
+            }
+          }
+        } catch (_) {}
+      } else {
+        final currentIndex = _wins.indexWhere((w) => w.id == winId);
+        if (currentIndex != -1) {
+          _wins[currentIndex] = previous;
+          notifyListeners();
+        }
       }
-    } catch (_) {}
+    } catch (_) {
+      final currentIndex = _wins.indexWhere((w) => w.id == winId);
+      if (currentIndex != -1) {
+        _wins[currentIndex] = previous;
+        notifyListeners();
+      }
+    } finally {
+      _likingWinIds.remove(winId);
+    }
   }
 
   Future<bool> commentWin(String winId, String text) async {

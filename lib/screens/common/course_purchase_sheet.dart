@@ -6,9 +6,10 @@ import '../../core/api/api_client.dart';
 import '../../core/api/endpoints.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/responsive.dart';
 import '../../models/course_model.dart';
 import '../../models/student_stats_model.dart';
-import 'tier_purchase_dialog.dart';
+import '../main_navigation_screen.dart';
 
 class CoursePurchaseSheet extends StatefulWidget {
   final Course course;
@@ -20,20 +21,26 @@ class CoursePurchaseSheet extends StatefulWidget {
     this.tiers = const [],
   });
 
-  static void show(
+  static Future<void> show(
     BuildContext context, {
     required Course course,
     List<LevelTier> tiers = const [],
-  }) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => CoursePurchaseSheet(
-        course: course,
-        tiers: tiers,
-      ),
-    );
+  }) async {
+    final restoreBottomBar = MainNavigationScreen.hideBottomBar(context);
+    try {
+      await showModalBottomSheet<void>(
+        context: context,
+        useRootNavigator: true,
+        isScrollControlled: true,
+        backgroundColor: Colors.transparent,
+        builder: (ctx) => CoursePurchaseSheet(
+          course: course,
+          tiers: tiers,
+        ),
+      );
+    } finally {
+      restoreBottomBar?.call();
+    }
   }
 
   @override
@@ -150,11 +157,15 @@ class _CoursePurchaseSheetState extends State<CoursePurchaseSheet> {
             : 'Lifetime Access';
     final imgUrl = course.displayImageUrl;
 
-    return Container(
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.of(context).size.height * 0.86,
-      ),
-      decoration: const BoxDecoration(
+    return Center(
+      heightFactor: 1.0,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: Responsive.maxSheetWidth,
+          maxHeight: MediaQuery.sizeOf(context).height * 0.86,
+        ),
+        child: Container(
+          decoration: const BoxDecoration(
         color: AppColors.cream,
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         border: Border(top: BorderSide(color: AppColors.border, width: 1.2)),
@@ -426,27 +437,6 @@ class _CoursePurchaseSheetState extends State<CoursePurchaseSheet> {
                       ),
                     ),
                   ],
-                  const SizedBox(height: 10),
-                  Center(
-                    child: TextButton(
-                      onPressed: () {
-                        Navigator.pop(context);
-                        TierPurchaseDialog.show(
-                          context,
-                          preselectedTier: 'L0',
-                          tiers: widget.tiers,
-                        );
-                      },
-                      child: const Text(
-                        'Or view full Membership Plans →',
-                        style: TextStyle(
-                          color: AppColors.primary,
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ),
                 ],
               ),
             ),
@@ -500,6 +490,8 @@ class _CoursePurchaseSheetState extends State<CoursePurchaseSheet> {
             ),
           ),
         ],
+      ),
+      ),
       ),
     );
   }

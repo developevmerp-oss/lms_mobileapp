@@ -1,14 +1,19 @@
+import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/form_validators.dart';
 import '../../core/utils/level_helper.dart';
+import '../../core/utils/responsive.dart';
 import '../../models/community_win_model.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/community_provider.dart';
 import '../../providers/stats_provider.dart';
 import '../common/tier_purchase_dialog.dart';
+import '../main_navigation_screen.dart';
 
 class CommunityScreen extends StatefulWidget {
   const CommunityScreen({super.key});
@@ -79,7 +84,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
     );
   }
 
-  void _openCreateWinModal(BuildContext context, bool canPost) {
+  Future<void> _openCreateWinModal(BuildContext context, bool canPost) async {
     if (!canPost) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -93,33 +98,39 @@ class _CommunityScreenState extends State<CommunityScreen> {
       return;
     }
 
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _CreateWinSheet(
-        inputDecorationBuilder: _modalInputDecoration,
-        onSubmitted: (payload) async {
-          final communityProv = context.read<CommunityProvider>();
-          final statsProv = context.read<StatsProvider>();
+    final restoreBottomBar = MainNavigationScreen.hideBottomBar(context);
+    try {
+      await showModalBottomSheet<void>(
+        context: context,
+        useRootNavigator: true,
+        isScrollControlled: true,
+        backgroundColor: Colors.transparent,
+        builder: (_) => _CreateWinSheet(
+          inputDecorationBuilder: _modalInputDecoration,
+          onSubmitted: (payload) async {
+            final communityProv = context.read<CommunityProvider>();
+            final statsProv = context.read<StatsProvider>();
 
-          final success = await communityProv.postWin(
-            title: payload['title']!,
-            achievement: payload['achievement']!,
-            salesAmount: payload['salesAmount'],
-            technique: payload['technique'],
-            imageUrl: payload['imageUrl'],
-          );
-          if (success && mounted) {
-            statsProv.fetchStudentDashboard(silent: true);
-            _showWinPostedPopup(
-              context,
-              title: payload['title'] ?? 'Artisan Win',
+            final success = await communityProv.postWin(
+              title: payload['title']!,
+              achievement: payload['achievement']!,
+              salesAmount: payload['salesAmount'],
+              technique: payload['technique'],
+              imageUrl: payload['imageUrl'],
             );
-          }
-        },
-      ),
-    );
+            if (success && mounted) {
+              statsProv.fetchStudentDashboard(silent: true);
+              _showWinPostedPopup(
+                context,
+                title: payload['title'] ?? 'Artisan Win',
+              );
+            }
+          },
+        ),
+      );
+    } finally {
+      restoreBottomBar?.call();
+    }
   }
 
   void _showWinPostedPopup(BuildContext context, {required String title}) {
@@ -374,7 +385,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
         color: AppColors.primary,
         child: ListView(
           physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 104),
+          padding: Responsive.pagePadding(context),
           children: [
             // First-Screen Showcase Header Banner
             _StaggeredEntrance(
@@ -650,6 +661,31 @@ class _CommunityScreenState extends State<CommunityScreen> {
     );
   }
 
+  Widget _buildWinImage(String url) {
+    final trimmed = url.trim();
+    if (trimmed.startsWith('data:image/') && trimmed.contains('base64,')) {
+      try {
+        final bytes = base64Decode(trimmed.split('base64,').last);
+        return Image.memory(
+          bytes,
+          width: double.infinity,
+          height: 210,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+        );
+      } catch (_) {
+        return const SizedBox.shrink();
+      }
+    }
+    return Image.network(
+      trimmed,
+      width: double.infinity,
+      height: 210,
+      fit: BoxFit.cover,
+      errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+    );
+  }
+
   Widget _buildFeedPostCard(
       BuildContext context,
       CommunityWin win,
@@ -840,18 +876,12 @@ class _CommunityScreenState extends State<CommunityScreen> {
               ),
             ),
 
-            // Optional Artwork Image[cite: 4]
+            // Optional Artwork Image
             if (win.imageUrl != null && win.imageUrl!.isNotEmpty) ...[
               const SizedBox(height: 12),
               ClipRRect(
                 borderRadius: BorderRadius.circular(16),
-                child: Image.network(
-                  win.imageUrl!,
-                  width: double.infinity,
-                  height: 210,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                ),
+                child: _buildWinImage(win.imageUrl!),
               ),
             ],
             const SizedBox(height: 12),
@@ -1294,11 +1324,14 @@ class _CreateWinSheet extends StatefulWidget {
 
 class _CreateWinSheetState extends State<_CreateWinSheet> {
   final _formKey = GlobalKey<FormState>();
+  final ImagePicker _picker = ImagePicker();
   late final TextEditingController _titleController;
   late final TextEditingController _achievementController;
   late final TextEditingController _amountController;
   late final TextEditingController _techniqueController;
-  late final TextEditingController _imageController;
+  Uint8List? _pickedImageBytes;
+  String? _pickedImageDataUrl;
+  bool _isPickingImage = false;
 
   @override
   void initState() {
@@ -1307,7 +1340,6 @@ class _CreateWinSheetState extends State<_CreateWinSheet> {
     _achievementController = TextEditingController();
     _amountController = TextEditingController();
     _techniqueController = TextEditingController();
-    _imageController = TextEditingController();
   }
 
   @override
@@ -1316,8 +1348,46 @@ class _CreateWinSheetState extends State<_CreateWinSheet> {
     _achievementController.dispose();
     _amountController.dispose();
     _techniqueController.dispose();
-    _imageController.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickImage(ImageSource source) async {
+    if (_isPickingImage) return;
+    setState(() => _isPickingImage = true);
+    try {
+      final XFile? file = await _picker.pickImage(
+        source: source,
+        imageQuality: 75,
+        maxWidth: 1200,
+        maxHeight: 1200,
+      );
+      if (file == null) return;
+      final bytes = await file.readAsBytes();
+      if (bytes.isEmpty) return;
+
+      final ext = file.name.split('.').last.toLowerCase();
+      final mimeExt = ext == 'png' ? 'png' : (ext == 'webp' ? 'webp' : 'jpeg');
+      final dataUrl = 'data:image/$mimeExt;base64,${base64Encode(bytes)}';
+
+      if (!mounted) return;
+      setState(() {
+        _pickedImageBytes = bytes;
+        _pickedImageDataUrl = dataUrl;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not pick image from device.'),
+          backgroundColor: AppColors.error,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isPickingImage = false);
+      }
+    }
   }
 
   @override
@@ -1421,22 +1491,133 @@ class _CreateWinSheetState extends State<_CreateWinSheet> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                TextFormField(
-                  controller: _imageController,
-                  keyboardType: TextInputType.url,
-                  validator: (v) => FormValidators.url(
-                    v,
-                    fieldName: 'Artwork Image URL',
-                    required: false,
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: AppColors.cream,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: AppColors.border),
                   ),
-                  style: const TextStyle(
-                    color: AppColors.textPrimary,
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w600,
-                  ),
-                  decoration: widget.inputDecorationBuilder(
-                    labelText: 'Artwork Image URL',
-                    hintText: 'https://...',
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Artwork Photo (Optional)',
+                        style: TextStyle(
+                          color: AppColors.textSecondary,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      if (_pickedImageBytes != null) ...[
+                        Stack(
+                          alignment: Alignment.topRight,
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(12),
+                              child: Image.memory(
+                                _pickedImageBytes!,
+                                height: 150,
+                                width: double.infinity,
+                                fit: BoxFit.cover,
+                                gaplessPlayback: true,
+                              ),
+                            ),
+                            InkWell(
+                              onTap: () => setState(() {
+                                _pickedImageBytes = null;
+                                _pickedImageDataUrl = null;
+                              }),
+                              child: Container(
+                                margin: const EdgeInsets.all(8),
+                                padding: const EdgeInsets.all(5),
+                                decoration: BoxDecoration(
+                                  color: AppColors.textPrimary
+                                      .withValues(alpha: 0.78),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(
+                                  Icons.close_rounded,
+                                  size: 16,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                      ],
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: _isPickingImage
+                                  ? null
+                                  : () => _pickImage(ImageSource.gallery),
+                              icon: const Icon(
+                                Icons.photo_library_outlined,
+                                size: 17,
+                                color: AppColors.primary,
+                              ),
+                              label: Text(
+                                _pickedImageBytes == null
+                                    ? 'Upload from Device'
+                                    : 'Change Image',
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: AppColors.textPrimary,
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                backgroundColor: AppColors.cardSurface,
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 12,
+                                  horizontal: 12,
+                                ),
+                                side: const BorderSide(color: AppColors.border),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          OutlinedButton.icon(
+                            onPressed: _isPickingImage
+                                ? null
+                                : () => _pickImage(ImageSource.camera),
+                            icon: const Icon(
+                              Icons.camera_alt_outlined,
+                              size: 17,
+                              color: AppColors.primary,
+                            ),
+                            label: const Text(
+                              'Camera',
+                              style: TextStyle(
+                                color: AppColors.textPrimary,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            style: OutlinedButton.styleFrom(
+                              backgroundColor: AppColors.cardSurface,
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 12,
+                                horizontal: 12,
+                              ),
+                              side: const BorderSide(color: AppColors.border),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -1464,14 +1645,13 @@ class _CreateWinSheetState extends State<_CreateWinSheet> {
                       final achievement = _achievementController.text.trim();
                       final amount = _amountController.text.trim();
                       final technique = _techniqueController.text.trim();
-                      final image = _imageController.text.trim();
 
                       final payload = <String, String?>{
                         'title': title,
                         'achievement': achievement.isNotEmpty ? achievement : title,
                         'salesAmount': amount.isNotEmpty ? amount : null,
                         'technique': technique.isNotEmpty ? technique : null,
-                        'imageUrl': image.isNotEmpty ? image : null,
+                        'imageUrl': _pickedImageDataUrl,
                       };
 
                       Navigator.pop(context);

@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/level_helper.dart';
+import '../../core/utils/responsive.dart';
 import '../../models/community_win_model.dart';
 import '../../models/course_model.dart';
 import '../../models/student_stats_model.dart';
@@ -376,7 +377,7 @@ class _GeneralDashboardScreenState extends State<GeneralDashboardScreen> {
           physics: const AlwaysScrollableScrollPhysics(
             parent: BouncingScrollPhysics(),
           ),
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 104),
+          padding: Responsive.pagePadding(context),
           children: [
             // 1. Top Hero Banner
             _AnimatedSection(
@@ -414,7 +415,6 @@ class _GeneralDashboardScreenState extends State<GeneralDashboardScreen> {
                                 decoration: BoxDecoration(
                                   gradient: AppColors.primaryGradient,
                                   borderRadius: BorderRadius.circular(24),
-                                  boxShadow: AppColors.smallShadow,
                                 ),
                                 child: Stack(
                                   children: [
@@ -762,6 +762,7 @@ class _GeneralDashboardScreenState extends State<GeneralDashboardScreen> {
                         color: AppColors.cardSurface,
                         borderRadius: BorderRadius.circular(18),
                         border: Border.all(color: AppColors.border),
+                        boxShadow: AppColors.smallShadow,
                       ),
                       child: const Center(
                         child: Text(
@@ -776,9 +777,10 @@ class _GeneralDashboardScreenState extends State<GeneralDashboardScreen> {
                     )
                   else
                     SizedBox(
-                      height: 104,
+                      height: 76,
                       child: ListView.separated(
                         scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.symmetric(vertical: 4),
                         physics: const BouncingScrollPhysics(),
                         itemCount: apiBadges.length,
                         separatorBuilder: (_, __) => const SizedBox(width: 12),
@@ -802,50 +804,55 @@ class _GeneralDashboardScreenState extends State<GeneralDashboardScreen> {
 
                           return _AnimatedHorizontalItem(
                             index: index,
-                            child: _PressBounceCard(
-                            onTap: () => openUnlock('L0'),
-                            borderRadius: BorderRadius.circular(18),
-                            child: Container(
-                              width: 130,
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                  colors: unlocked
-                                      ? [
-                                          AppColors.accentPeach,
-                                          AppColors.cardSurface,
-                                        ]
-                                      : [
-                                          AppColors.cardSurface,
-                                          AppColors.cream,
-                                        ],
-                                ),
-                                borderRadius: BorderRadius.circular(18),
-                                border: Border.all(
-                                  color: unlocked
-                                      ? AppColors.emeraldBorder
-                                      : AppColors.border,
-                                  width: unlocked ? 1.25 : 1.0,
-                                ),
-                                boxShadow: AppColors.smallShadow,
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisAlignment:
-                                MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Row(
-                                    mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Container(
-                                        padding: const EdgeInsets.all(6),
+                            child: Tooltip(
+                              message: name,
+                              child: _PressBounceCard(
+                                onTap: () => openUnlock('L0'),
+                                borderRadius: BorderRadius.circular(999),
+                                child: Stack(
+                                  clipBehavior: Clip.none,
+                                  children: [
+                                    Container(
+                                      width: 60,
+                                      height: 60,
+                                      alignment: Alignment.center,
+                                      decoration: BoxDecoration(
+                                        gradient: LinearGradient(
+                                          begin: Alignment.topLeft,
+                                          end: Alignment.bottomRight,
+                                          colors: unlocked
+                                              ? [
+                                                  AppColors.accentPeach,
+                                                  AppColors.cardSurface,
+                                                ]
+                                              : [
+                                                  AppColors.cardSurface,
+                                                  AppColors.cream,
+                                                ],
+                                        ),
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                          color: unlocked
+                                              ? AppColors.emeraldBorder
+                                              : AppColors.border,
+                                          width: unlocked ? 1.5 : 1.1,
+                                        ),
+                                        boxShadow: AppColors.smallShadow,
+                                      ),
+                                      child: Text(
+                                        icon.isNotEmpty ? icon : '🏆',
+                                        style: const TextStyle(fontSize: 24),
+                                      ),
+                                    ),
+                                    Positioned(
+                                      right: -2,
+                                      bottom: -2,
+                                      child: Container(
+                                        padding: const EdgeInsets.all(3),
                                         decoration: BoxDecoration(
                                           color: unlocked
-                                              ? AppColors.white
-                                              : AppColors.cream,
+                                              ? AppColors.successBg
+                                              : AppColors.cardSurface,
                                           shape: BoxShape.circle,
                                           border: Border.all(
                                             color: unlocked
@@ -853,49 +860,21 @@ class _GeneralDashboardScreenState extends State<GeneralDashboardScreen> {
                                                 : AppColors.border,
                                           ),
                                         ),
-                                        child: Text(
-                                          icon.isNotEmpty ? icon : '🏆',
-                                          style: const TextStyle(fontSize: 16),
-                                        ),
-                                      ),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 6,
-                                          vertical: 2.5,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: unlocked
-                                              ? AppColors.successBg
-                                              : AppColors.cream,
-                                          borderRadius:
-                                              BorderRadius.circular(999),
-                                        ),
                                         child: Icon(
                                           unlocked
                                               ? Icons.check_circle_rounded
                                               : Icons.lock_outline_rounded,
-                                          size: 13,
+                                          size: 12,
                                           color: unlocked
                                               ? AppColors.emerald
                                               : AppColors.textMuted,
                                         ),
                                       ),
-                                    ],
-                                  ),
-                                  Text(
-                                    name,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: AppColors.textPrimary,
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w800,
                                     ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
                             ),
-                          ),
                           );
                         },
                       ),
@@ -961,6 +940,7 @@ class _GeneralDashboardScreenState extends State<GeneralDashboardScreen> {
                         color: AppColors.cardSurface,
                         borderRadius: BorderRadius.circular(18),
                         border: Border.all(color: AppColors.border),
+
                       ),
                       child: const Center(
                         child: Text(
@@ -975,7 +955,7 @@ class _GeneralDashboardScreenState extends State<GeneralDashboardScreen> {
                     )
                   else
                     SizedBox(
-                      height: 292,
+                      height: 310,
                       child: ListView.separated(
                         scrollDirection: Axis.horizontal,
                         physics: const BouncingScrollPhysics(),
@@ -1073,7 +1053,7 @@ class _GeneralDashboardScreenState extends State<GeneralDashboardScreen> {
                     )
                   else
                     SizedBox(
-                      height: 356,
+                      height: 324,
                       child: ListView.separated(
                         scrollDirection: Axis.horizontal,
                         physics: const BouncingScrollPhysics(),
@@ -1453,24 +1433,28 @@ class _GeneralDashboardScreenState extends State<GeneralDashboardScreen> {
         : 'Lifetime';
     final hasEmi =
         tier.installmentsEnabled == true && (tier.totalInstallments ?? 0) > 1;
+    final hasOriginalPrice = tier.originalPrice != null &&
+        tier.originalPrice!.trim().isNotEmpty &&
+        tier.originalPrice!.trim() != tier.price.trim();
+    final displayPrice = tier.price.isNotEmpty ? tier.price : '₹499';
 
     return _PressBounceCard(
       onTap: onUnlock,
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(22),
       child: Container(
-        width: 256,
+        width: 264,
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
           color: AppColors.cardSurface,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: AppColors.border),
-          boxShadow: AppColors.cardShadow,
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: AppColors.border, width: 1.25),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // Top Cover Image with Gradient Scrim & Badges
             SizedBox(
-              height: 84,
+              height: 98,
               width: double.infinity,
               child: Stack(
                 fit: StackFit.expand,
@@ -1480,97 +1464,173 @@ class _GeneralDashboardScreenState extends State<GeneralDashboardScreen> {
                     fallbackLabel: tier.name,
                     compact: true,
                   ),
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Colors.black.withValues(alpha: 0.10),
+                          Colors.black.withValues(alpha: 0.45),
+                        ],
+                      ),
+                    ),
+                  ),
                   Positioned(
-                    top: 8,
+                    top: 10,
                     left: 10,
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 9,
-                        vertical: 3,
+                        horizontal: 10,
+                        vertical: 4,
                       ),
                       decoration: BoxDecoration(
                         color: _tierBadgeBg(code),
                         borderRadius: BorderRadius.circular(999),
                       ),
-                      child: Text(
-                        code,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w800,
-                        ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (tier.icon.trim().isNotEmpty) ...[
+                            Text(
+                              tier.icon,
+                              style: const TextStyle(fontSize: 11),
+                            ),
+                            const SizedBox(width: 4),
+                          ],
+                          Text(
+                            validityText.toUpperCase(),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.4,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
+                  if (hasEmi)
+                    Positioned(
+                      top: 10,
+                      right: 10,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.92),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          '${tier.totalInstallments}x EMI',
+                          style: const TextStyle(
+                            color: AppColors.terracottaDark,
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),
+
+            // Card Content
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 9,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: _tierPillBg(code),
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Text(
-                            validityText,
-                            style: TextStyle(
-                              color: _tierPillFg(code),
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                        Text(
-                          tier.price.isNotEmpty ? tier.price : '₹499',
-                          style: const TextStyle(
-                            color: AppColors.textPrimary,
-                            fontSize: 15.5,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
                     Text(
                       tier.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
+                        fontFamily: AppTheme.fontDisplay,
                         color: AppColors.textPrimary,
-                        fontSize: 15,
+                        fontSize: 16,
                         fontWeight: FontWeight.w900,
+                        letterSpacing: -0.2,
                       ),
                     ),
-                    const SizedBox(height: 3),
+                    const SizedBox(height: 4),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      children: [
+                        Text(
+                          displayPrice,
+                          style: const TextStyle(
+                            color: AppColors.primary,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: -0.3,
+                          ),
+                        ),
+                        if (hasOriginalPrice) ...[
+                          const SizedBox(width: 6),
+                          Text(
+                            tier.originalPrice!,
+                            style: const TextStyle(
+                              color: AppColors.textMuted,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              decoration: TextDecoration.lineThrough,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 6),
                     Text(
                       tier.description.isNotEmpty
                           ? tier.description
-                          : '$moduleCount guided modules',
-                      maxLines: 1,
+                          : '$moduleCount guided modules included',
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: AppColors.textSecondary,
                         fontSize: 11.5,
+                        height: 1.35,
                       ),
                     ),
-                    const SizedBox(height: 6),
-                    _buildCheckLine(
-                      hasEmi
-                          ? '$moduleCount Modules • ${tier.totalInstallments} EMI'
-                          : '$moduleCount Modules',
-                      bold: true,
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.lightPeachBanner,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: AppColors.badgeBorder),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.play_lesson_rounded,
+                            size: 14,
+                            color: AppColors.primary,
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              '$moduleCount Guided Modules',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: AppColors.terracottaDark,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                     const Spacer(),
                     Container(
@@ -1579,28 +1639,31 @@ class _GeneralDashboardScreenState extends State<GeneralDashboardScreen> {
                         gradient: AppColors.primaryGradient,
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      child: ElevatedButton(
+                      child: ElevatedButton.icon(
                         onPressed: onUnlock,
+                        icon: const Icon(Icons.lock_open_rounded, size: 15),
+                        label: const Text(
+                          'Enroll Now',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.transparent,
                           shadowColor: Colors.transparent,
                           foregroundColor: Colors.white,
                           elevation: 0,
+                          minimumSize: const Size(double.infinity, 42),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                           padding: const EdgeInsets.symmetric(
-                            vertical: 9,
+                            vertical: 10,
                             horizontal: 12,
                           ),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                        child: Text(
-                          'Enroll & Purchase · ${tier.price}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w800,
                           ),
                         ),
                       ),
@@ -1622,32 +1685,29 @@ class _GeneralDashboardScreenState extends State<GeneralDashboardScreen> {
     final price = (course.price != null && course.price!.trim().isNotEmpty)
         ? (course.price!.contains('₹') ? course.price! : '₹${course.price}')
         : '₹499';
-    final lvl = (course.levelCode ?? '').trim().toUpperCase();
-    final isStandalone = lvl.isEmpty || lvl == 'NONE' || lvl == 'STANDALONE';
-    final topBadge = isStandalone ? 'STANDALONE' : lvl;
     final validityText =
-    (course.validityMonths != null && course.validityMonths! > 0)
-        ? '${course.validityMonths! * 30} Days'
-        : 'Lifetime';
+        (course.validityMonths != null && course.validityMonths! > 0)
+            ? '${course.validityMonths! * 30} Days'
+            : 'Lifetime';
     final resolvedUrl = _resolveImageUrl(course.displayImageUrl);
 
     return _PressBounceCard(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(22),
       child: Container(
-        width: 268,
+        width: 264,
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
           color: AppColors.cardSurface,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: AppColors.border),
-          boxShadow: AppColors.cardShadow,
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: AppColors.border, width: 1.25),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // Top Cover Image with Gradient Scrim & Badges
             SizedBox(
-              height: 116,
+              height: 108,
               width: double.infinity,
               child: Stack(
                 fit: StackFit.expand,
@@ -1655,6 +1715,18 @@ class _GeneralDashboardScreenState extends State<GeneralDashboardScreen> {
                   _buildCoverImage(
                     imageUrl: resolvedUrl,
                     fallbackLabel: course.title,
+                  ),
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Colors.black.withValues(alpha: 0.10),
+                          Colors.black.withValues(alpha: 0.45),
+                        ],
+                      ),
+                    ),
                   ),
                   Positioned(
                     top: 10,
@@ -1669,10 +1741,33 @@ class _GeneralDashboardScreenState extends State<GeneralDashboardScreen> {
                         borderRadius: BorderRadius.circular(999),
                       ),
                       child: Text(
-                        topBadge,
+                        validityText.toUpperCase(),
                         style: const TextStyle(
                           color: Colors.white,
-                          fontSize: 10,
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.4,
+                        ),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    top: 10,
+                    right: 10,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.92),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: const Text(
+                        'INDIVIDUAL',
+                        style: TextStyle(
+                          color: AppColors.terracottaDark,
+                          fontSize: 9.5,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
@@ -1681,56 +1776,37 @@ class _GeneralDashboardScreenState extends State<GeneralDashboardScreen> {
                 ],
               ),
             ),
+
+            // Card Content
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.accentPeach,
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Text(
-                            validityText,
-                            style: const TextStyle(
-                              color: AppColors.terracottaDark,
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                        Text(
-                          price,
-                          style: const TextStyle(
-                            color: AppColors.textPrimary,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
                     Text(
                       course.title,
-                      maxLines: 2,
+                      maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
+                        fontFamily: AppTheme.fontDisplay,
                         color: AppColors.textPrimary,
-                        fontSize: 15,
+                        fontSize: 16,
                         fontWeight: FontWeight.w900,
-                        height: 1.2,
+                        letterSpacing: -0.2,
                       ),
                     ),
                     const SizedBox(height: 4),
+                    Text(
+                      price,
+                      style: const TextStyle(
+                        color: AppColors.primary,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: -0.3,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
                     Text(
                       course.description.isNotEmpty
                           ? course.description
@@ -1740,13 +1816,42 @@ class _GeneralDashboardScreenState extends State<GeneralDashboardScreen> {
                       style: const TextStyle(
                         color: AppColors.textSecondary,
                         fontSize: 11.5,
-                        height: 1.3,
+                        height: 1.35,
                       ),
                     ),
                     const SizedBox(height: 8),
-                    _buildCheckLine(
-                      '${course.chapters.length} Lessons',
-                      bold: true,
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.lightPeachBanner,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: AppColors.badgeBorder),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.play_lesson_rounded,
+                            size: 14,
+                            color: AppColors.primary,
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              '${course.chapters.length} Guided Lessons',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: AppColors.terracottaDark,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                     const Spacer(),
                     Container(
@@ -1755,28 +1860,31 @@ class _GeneralDashboardScreenState extends State<GeneralDashboardScreen> {
                         gradient: AppColors.primaryGradient,
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      child: ElevatedButton(
+                      child: ElevatedButton.icon(
                         onPressed: onTap,
+                        icon: const Icon(Icons.lock_open_rounded, size: 15),
+                        label: const Text(
+                          'Enroll Now',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.transparent,
                           shadowColor: Colors.transparent,
                           foregroundColor: Colors.white,
                           elevation: 0,
+                          minimumSize: const Size(double.infinity, 42),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                           padding: const EdgeInsets.symmetric(
-                            vertical: 11,
+                            vertical: 10,
                             horizontal: 12,
                           ),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                        child: Text(
-                          'Enroll & Purchase · $price',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w800,
                           ),
                         ),
                       ),

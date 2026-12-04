@@ -48,6 +48,8 @@ class Endpoints {
 
   // Webinar Events
   static String get webinarEvents => '$_baseUrl/webinar/events';
+  static String webinarRegister(String id) =>
+      '$_baseUrl/webinar/events/$id/register';
 
   // Rewards Store
   static String get rewards => '$_baseUrl/rewards';

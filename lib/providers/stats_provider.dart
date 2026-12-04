@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -107,6 +108,7 @@ class StatsProvider with ChangeNotifier {
 
   String _loadedDateKey = '';
   bool _isTodayRoutineLocked = false;
+  Timer? _midnightRefreshTimer;
   bool get isTodayRoutineCompleted {
     if (_loadedDateKey.isNotEmpty && _loadedDateKey != _todayDateKey) {
       final week = _stats?.weekStatus ?? const <WeekStatusItem>[];
@@ -285,7 +287,47 @@ class StatsProvider with ChangeNotifier {
   }
 
   // Daily Routine local management & backend sync (+10 XP)
+  void _scheduleMidnightRefresh() {
+    _midnightRefreshTimer?.cancel();
+    final now = DateTime.now();
+    final nextMidnight = DateTime(now.year, now.month, now.day + 1, 0, 0, 1);
+    final delay = nextMidnight.difference(now);
+    _midnightRefreshTimer = Timer(delay, () {
+      refreshIfNewDay();
+      _scheduleMidnightRefresh();
+    });
+  }
+
+  void _ensureCurrentDayInMemory() {
+    final currentKey = _todayDateKey;
+    if (_loadedDateKey.isNotEmpty && _loadedDateKey != currentKey) {
+      _loadedDateKey = currentKey;
+      _isTodayRoutineLocked = false;
+      _todayCompletedHabits = [];
+    }
+  }
+
+  /// Refreshes the daily routine and streak when the calendar day rolls over.
+  Future<void> refreshIfNewDay() async {
+    if (_loadedDateKey.isEmpty || _loadedDateKey == _todayDateKey) {
+      return;
+    }
+    _loadedDateKey = _todayDateKey;
+    _isTodayRoutineLocked = false;
+    _todayCompletedHabits = [];
+    notifyListeners();
+    await loadTodayHabitsFromStorage();
+    await fetchStudentDashboard(silent: true);
+  }
+
+  @override
+  void dispose() {
+    _midnightRefreshTimer?.cancel();
+    super.dispose();
+  }
+
   Future<void> loadTodayHabitsFromStorage() async {
+    _scheduleMidnightRefresh();
     final prefs = await SharedPreferences.getInstance();
     final currentKey = _todayDateKey;
     _loadedDateKey = currentKey;
@@ -295,10 +337,6 @@ class StatsProvider with ChangeNotifier {
       _todayCompletedHabits = List<String>.from(_allHabitIds);
     } else {
       _todayCompletedHabits = list ?? [];
-      if (_todayCompletedHabits.length >= _allHabitIds.length) {
-        _isTodayRoutineLocked = true;
-        await prefs.setBool(_todayRoutineLockedKey, true);
-      }
     }
     notifyListeners();
   }
@@ -313,6 +351,7 @@ class StatsProvider with ChangeNotifier {
   }
 
   Future<String?> toggleHabit(String habitId) async {
+    _ensureCurrentDayInMemory();
     if (isTodayRoutineCompleted) {
       return 'Daily routine already completed for today!';
     }
@@ -337,6 +376,7 @@ class StatsProvider with ChangeNotifier {
 
   /// Complete all 6 habits at once and sync with backend routine API
   Future<String?> completeAllHabits() async {
+    _ensureCurrentDayInMemory();
     if (isTodayRoutineCompleted) {
       return 'Daily routine already completed for today!';
     }
@@ -367,14 +407,18 @@ class StatsProvider with ChangeNotifier {
         final data = jsonDecode(response.body);
 
         // Set proper response data directly into _stats if available
+        var updatedStatsFromResponse = false;
         if (data is Map<String, dynamic>) {
           if (data['stats'] is Map<String, dynamic>) {
             _stats = StudentStats.fromJson(data['stats']);
+            updatedStatsFromResponse = true;
           } else if (data['data'] is Map<String, dynamic> &&
               data['data']['stats'] is Map<String, dynamic>) {
             _stats = StudentStats.fromJson(data['data']['stats']);
+            updatedStatsFromResponse = true;
           } else if (data['data'] is Map<String, dynamic>) {
             _stats = StudentStats.fromJson(data['data']);
+            updatedStatsFromResponse = true;
           } else {
             // Update individual fields if returned
             final newPoints = data['points'] ?? data['newPoints'] ?? data['totalPoints'];
@@ -409,7 +453,40 @@ class StatsProvider with ChangeNotifier {
                 communityWins: _stats!.communityWins,
                 nextGoal: _stats!.nextGoal,
               );
+              updatedStatsFromResponse = true;
             }
+          }
+        }
+
+        if (!updatedStatsFromResponse && _stats != null && !_isTodayRoutineLocked) {
+          final alreadyCompletedToday = _stats!.weekStatus
+              .any((w) => w.isToday && w.status.toLowerCase() == 'completed');
+          if (!alreadyCompletedToday) {
+            final nextPoints = _stats!.points + 10;
+            final nextStreak = _stats!.streak + 1;
+            _stats = StudentStats(
+              points: nextPoints,
+              xpPoints: nextPoints,
+              streak: nextStreak,
+              membershipLevel: _stats!.membershipLevel,
+              rank: _stats!.rank,
+              membershipExpiresAt: _stats!.membershipExpiresAt,
+              isExpired: _stats!.isExpired,
+              daysRemaining: _stats!.daysRemaining,
+              currentTier: _stats!.currentTier,
+              levelTiers: _stats!.levelTiers,
+              weekStatus: _stats!.weekStatus,
+              skills: _stats!.skills,
+              badges: _stats!.badges,
+              portfolios: _stats!.portfolios,
+              milestones: _stats!.milestones,
+              salesRecords: _stats!.salesRecords,
+              courses: _stats!.courses,
+              allCourses: _stats!.allCourses,
+              notifications: _stats!.notifications,
+              communityWins: _stats!.communityWins,
+              nextGoal: _stats!.nextGoal,
+            );
           }
         }
         await _lockTodayRoutine();
@@ -420,7 +497,7 @@ class StatsProvider with ChangeNotifier {
 
         return (data is Map && data['message'] != null)
             ? data['message'].toString()
-            : '🎉 Daily 6-step routine completed! +10 XP recorded.';
+            : '🎉 Daily 6-step routine completed! +10 XP earned!';
       } else if (response.statusCode >= 400) {
         try {
           final errData = jsonDecode(response.body);
@@ -433,9 +510,11 @@ class StatsProvider with ChangeNotifier {
             return errMsg;
           }
         } catch (_) {}
+        return 'Could not sync daily routine. Please try again.';
       }
     } catch (e) {
       debugPrint('Routine API sync error: $e');
+      return 'Could not sync daily routine. Check your connection.';
     }
     return null;
   }

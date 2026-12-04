@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../core/theme/app_colors.dart';
 import '../core/utils/level_helper.dart';
+import '../core/utils/responsive.dart';
 import '../providers/auth_provider.dart';
 import '../providers/course_provider.dart';
 import '../providers/stats_provider.dart';
@@ -33,6 +34,14 @@ class MainNavigationScreen extends StatefulWidget {
     this.initialIndex = 0,
   });
 
+  /// Temporarily hides the floating bottom navigation bar and returns a
+  /// callback that restores it. Safe to call when not inside
+  /// [MainNavigationScreen] (returns null).
+  static VoidCallback? hideBottomBar(BuildContext context) {
+    final state = context.findAncestorStateOfType<_MainNavigationScreenState>();
+    return state?._pushBottomBarHide();
+  }
+
   @override
   State<MainNavigationScreen> createState() => _MainNavigationScreenState();
 }
@@ -45,6 +54,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   late int _selectedIndex;
   bool _hasNestedRoute = false;
   bool _isBottomBarVisible = true;
+  int _bottomBarHideCount = 0;
   double _lastScrollPixels = 0.0;
   Timer? _scrollStopTimer;
 
@@ -99,6 +109,23 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   // BOTTOM NAVIGATION & SCROLL VISIBILITY
   // =====================================
 
+  VoidCallback _pushBottomBarHide() {
+    if (mounted) {
+      setState(() => _bottomBarHideCount++);
+    }
+    var restored = false;
+    return () {
+      if (restored) return;
+      restored = true;
+      if (!mounted) return;
+      setState(() {
+        if (_bottomBarHideCount > 0) {
+          _bottomBarHideCount--;
+        }
+      });
+    };
+  }
+
   void _scheduleShowOnScrollStop() {
     _scrollStopTimer?.cancel();
     _scrollStopTimer = Timer(const Duration(milliseconds: 220), () {
@@ -124,12 +151,12 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     if (index == 2 && !LevelHelper.isEventsAccessible(effectiveLevel)) {
       _showAccessLock(
         featureName: 'Live Classes',
-        requiredLevel: 'L1 (Silver)',
+        requiredLevel: 'Silver Membership',
         requiredPoints: 500,
         currentLevel: studentLevelCode,
         currentPoints: points,
         description:
-        'Live interactive coaching calls, weekly mentor Q&A, and attendance XP unlock at Level 1 (Silver Membership).',
+        'Live interactive coaching calls, weekly mentor Q&A, and attendance XP unlock with Silver Membership.',
         tier: 'L1',
       );
       return;
@@ -537,18 +564,18 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                       title: 'Live Classes',
                       isAccessible:
                       LevelHelper.isEventsAccessible(effectiveLevel),
-                      requiredLevel: 'L1 (Silver)',
+                      requiredLevel: 'Silver Membership',
                       onTap: () {
                         _closeDrawer();
                         if (!LevelHelper.isEventsAccessible(effectiveLevel)) {
                           _showAccessLock(
                             featureName: 'Live Classes',
-                            requiredLevel: 'L1 (Silver)',
+                            requiredLevel: 'Silver Membership',
                             requiredPoints: 500,
                             currentLevel: studentLevelCode,
                             currentPoints: points,
                             description:
-                            'Live interactive coaching calls, weekly mentor Q&A, and attendance XP unlock at Level 1 (Silver Membership).',
+                            'Live interactive coaching calls, weekly mentor Q&A, and attendance XP unlock with Silver Membership.',
                             tier: 'L1',
                           );
                         } else {
@@ -562,18 +589,18 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                       icon: Icons.assignment_turned_in_rounded,
                       title: 'Daily Tasks & Missions',
                       isAccessible: LevelHelper.isL0Accessible(effectiveLevel),
-                      requiredLevel: 'Level 0 (Fast Track)',
+                      requiredLevel: 'Fast Track',
                       onTap: () {
                         _closeDrawer();
                         if (!LevelHelper.isL0Accessible(effectiveLevel)) {
                           _showAccessLock(
                             featureName: 'Daily Tasks',
-                            requiredLevel: 'Level 0 (Fast Track)',
+                            requiredLevel: 'Fast Track',
                             requiredPoints: 0,
                             currentLevel: studentLevelCode,
                             currentPoints: points,
                             description:
-                            'Daily resin habits, practice checklists, and assignments to earn bonus XP unlock with Level 0 (Fast Track).',
+                            'Daily resin habits, practice checklists, and assignments to earn bonus XP unlock with Fast Track.',
                             tier: 'L0',
                           );
                         } else {
@@ -601,7 +628,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                       LevelHelper.isNorthstarAccessible(
                         effectiveLevel,
                       ),
-                      requiredLevel: 'L3 (Diamond)',
+                      requiredLevel: 'Diamond Membership',
                       onTap: () {
                         _closeDrawer();
 
@@ -610,12 +637,12 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                         )) {
                           _showAccessLock(
                             featureName: 'Northstar',
-                            requiredLevel: 'L3 (Diamond)',
+                            requiredLevel: 'Diamond Membership',
                             requiredPoints: 10000,
                             currentLevel: studentLevelCode,
                             currentPoints: points,
                             description:
-                            'Northstar revenue tracking, sales goal projections, and 90-day business KPI scorecards unlock at Level 3 (Diamond Membership).',
+                            'Northstar revenue tracking, sales goal projections, and 90-day business KPI scorecards unlock with Diamond Membership.',
                             tier: 'L3',
                           );
                         } else {
@@ -630,7 +657,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                       title: 'Merch store (Rewards)',
                       isAccessible:
                       LevelHelper.isL0Accessible(effectiveLevel),
-                      requiredLevel: 'Level 0 (Fast Track)',
+                      requiredLevel: 'Fast Track',
                       onTap: () {
                         _closeDrawer();
 
@@ -639,12 +666,12 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                         )) {
                           _showAccessLock(
                             featureName: 'Merch store',
-                            requiredLevel: 'Level 0 (Fast Track)',
+                            requiredLevel: 'Fast Track',
                             requiredPoints: 0,
                             currentLevel: studentLevelCode,
                             currentPoints: points,
                             description:
-                            'Exclusive resin art kits, pigments, molds, silicone tools, and official merchandise unlock with Level 0 (Fast Track).',
+                            'Exclusive resin art kits, pigments, molds, silicone tools, and official merchandise unlock with Fast Track.',
                             tier: 'L0',
                           );
                         } else {
@@ -789,7 +816,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
               right: 0,
               bottom: 0,
               child: _ScrollHiddenBottomBar(
-                isVisible: _isBottomBarVisible,
+                isVisible: _isBottomBarVisible && _bottomBarHideCount == 0,
                 selectedIndex: _selectedIndex,
                 borderColor: AppColors.borderWarm,
                 textColor: AppColors.textPrimary,
@@ -1021,7 +1048,12 @@ class _ScrollHiddenBottomBar extends StatelessWidget {
           curve: Curves.easeInOut,
           opacity: isVisible ? 1.0 : 0.0,
           child: Padding(
-            padding: EdgeInsets.fromLTRB(14, 6, 14, 10 + bottomInset),
+            padding: EdgeInsets.fromLTRB(
+              Responsive.isSmallPhone(context) ? 10 : 14,
+              6,
+              Responsive.isSmallPhone(context) ? 10 : 14,
+              10 + bottomInset,
+            ),
             child: Container(
               padding: const EdgeInsets.symmetric(
                 horizontal: 8,
