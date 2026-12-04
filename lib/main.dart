@@ -35,6 +35,14 @@ class RavishingAcademyApp extends StatelessWidget {
         title: 'Ravishing Art Hub',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.darkTheme,
+        builder: (context, child) {
+          if (child == null) return const SizedBox.shrink();
+          return MediaQuery.withClampedTextScaling(
+            minScaleFactor: 0.9,
+            maxScaleFactor: 1.15,
+            child: child,
+          );
+        },
         home: const AuthGate(),
       ),
     );

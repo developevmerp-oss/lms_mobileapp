@@ -1,11 +1,16 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/api/api_client.dart';
 import '../../core/api/endpoints.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/responsive.dart';
+import '../../providers/auth_provider.dart';
+import 'webinar_register_screen.dart';
 
 class WebinarScreen extends StatefulWidget {
   const WebinarScreen({super.key});
@@ -16,13 +21,123 @@ class WebinarScreen extends StatefulWidget {
 
 class _WebinarScreenState extends State<WebinarScreen> {
   List<Map<String, dynamic>> _webinars = [];
+  Set<String> _joinedWebinarIds = {};
   bool _isLoading = true;
   String? _errorMessage;
 
   @override
   void initState() {
     super.initState();
+    _loadJoinedWebinars();
     _fetchWebinars();
+  }
+
+  String _joinedPrefsKey() {
+    final user = context.read<AuthProvider>().user;
+    final userKey = (user?.id.isNotEmpty == true)
+        ? user!.id
+        : (user?.email ?? 'guest');
+    return 'joined_webinars_$userKey';
+  }
+
+  Future<void> _loadJoinedWebinars() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getStringList(_joinedPrefsKey()) ?? const [];
+      if (mounted) {
+        setState(() {
+          _joinedWebinarIds = saved.toSet();
+        });
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _saveJoinedWebinar(String webinarId) async {
+    _joinedWebinarIds.add(webinarId);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(_joinedPrefsKey(), _joinedWebinarIds.toList());
+    } catch (_) {}
+  }
+
+  String _webinarId(Map<String, dynamic> item) {
+    return (item['id'] ?? item['_id'] ?? item['title'] ?? '').toString();
+  }
+
+  bool _isWebinarJoined(Map<String, dynamic> item) {
+    final id = _webinarId(item);
+    if (id.isNotEmpty && _joinedWebinarIds.contains(id)) {
+      return true;
+    }
+    if (item['isRegistered'] == true ||
+        item['registered'] == true ||
+        item['isJoined'] == true ||
+        item['joined'] == true ||
+        item['hasJoined'] == true) {
+      return true;
+    }
+    final regs = item['registrations'];
+    if (regs is List) {
+      final user = context.read<AuthProvider>().user;
+      final uid = user?.id ?? '';
+      final email = (user?.email ?? '').toLowerCase();
+      for (final r in regs) {
+        if (r is Map) {
+          final rId = (r['studentId'] ?? r['userId'] ?? r['id'] ?? '').toString();
+          final rEmail = (r['email'] ?? '').toString().toLowerCase();
+          if ((uid.isNotEmpty && rId == uid) ||
+              (email.isNotEmpty && rEmail == email)) {
+            return true;
+          }
+        } else if (uid.isNotEmpty && r.toString() == uid) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  Future<void> _openRegisterScreen(Map<String, dynamic> item) async {
+    final id = _webinarId(item);
+    if (id.isEmpty) return;
+
+    final registered = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => WebinarRegisterScreen(webinar: item),
+      ),
+    );
+
+    if (registered == true) {
+      await _saveJoinedWebinar(id);
+      if (!mounted) return;
+      setState(() {
+        final idx = _webinars.indexWhere((w) => _webinarId(w) == id);
+        if (idx != -1) {
+          final currentCount = _webinars[idx]['attendeesCount'] is int
+              ? _webinars[idx]['attendeesCount'] as int
+              : int.tryParse(
+                    _webinars[idx]['attendeesCount']?.toString() ?? '',
+                  ) ??
+                  0;
+          _webinars[idx] = {
+            ..._webinars[idx],
+            'isRegistered': true,
+            'registered': true,
+            'attendeesCount': currentCount + 1,
+          };
+        }
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Registered for "${item['title'] ?? 'Webinar'}"! You can now join the webinar.',
+          ),
+          backgroundColor: AppColors.success,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      _fetchWebinars();
+    }
   }
 
   Future<void> _fetchWebinars({bool forceHostRefresh = false}) async {
@@ -217,7 +332,7 @@ class _WebinarScreenState extends State<WebinarScreen> {
                   : _webinars.isEmpty
                       ? ListView(
                           physics: const AlwaysScrollableScrollPhysics(),
-                          padding: const EdgeInsets.fromLTRB(20, 64, 20, 104),
+                          padding: const EdgeInsets.fromLTRB(20, 64, 20, 24),
                           children: [
                             Container(
                               padding: const EdgeInsets.all(28),
@@ -269,7 +384,7 @@ class _WebinarScreenState extends State<WebinarScreen> {
                         )
                       : ListView.builder(
                           physics: const AlwaysScrollableScrollPhysics(),
-                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 104),
+                          padding: Responsive.pagePadding(context),
                           itemCount: _webinars.length,
                           itemBuilder: (ctx, idx) {
                             final item = _webinars[idx];
@@ -315,6 +430,11 @@ class _WebinarScreenState extends State<WebinarScreen> {
                                 zoomUrl != null && zoomUrl.trim().isNotEmpty;
                             final hasWa =
                                 waUrl != null && waUrl.trim().isNotEmpty;
+                            final id = _webinarId(item);
+                            final isJoined = _isWebinarJoined(item);
+                            final isSeatsFull = !isJoined &&
+                                totalSeats > 0 &&
+                                attendeesCount >= totalSeats;
 
                             return Container(
                               margin: const EdgeInsets.only(bottom: 16),
@@ -354,6 +474,28 @@ class _WebinarScreenState extends State<WebinarScreen> {
                                           ),
                                         ),
                                       ),
+                                      if (isJoined) ...[
+                                        const SizedBox(width: 8),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 4,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: AppColors.successBg,
+                                            borderRadius:
+                                                BorderRadius.circular(8),
+                                          ),
+                                          child: const Text(
+                                            'REGISTERED',
+                                            style: TextStyle(
+                                              color: AppColors.success,
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w800,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                       const Spacer(),
                                       const Icon(
                                         Icons.schedule_rounded,
@@ -416,125 +558,190 @@ class _WebinarScreenState extends State<WebinarScreen> {
                                       ],
                                     ),
                                   ],
-                                  if (hasZoom || hasWa) ...[
+                                  if (!isJoined) ...[
                                     const SizedBox(height: 16),
-                                    Row(
-                                      children: [
-                                        if (hasZoom)
-                                          Expanded(
-                                            child: Container(
-                                              height: 44,
-                                              decoration: BoxDecoration(
-                                                gradient:
-                                                    AppColors.primaryGradient,
-                                                borderRadius:
-                                                    BorderRadius.circular(12),
-                                                boxShadow: AppColors.smallShadow,
-                                              ),
-                                              child: ElevatedButton.icon(
-                                                onPressed: () =>
-                                                    _openUrl(zoomUrl),
-                                                icon: const Icon(
-                                                  Icons.video_call_rounded,
-                                                  size: 18,
-                                                ),
-                                                label: const Text(
-                                                  'Join Zoom',
-                                                  style: TextStyle(
-                                                    fontWeight: FontWeight.w800,
-                                                    fontSize: 13,
-                                                  ),
-                                                ),
-                                                style: ElevatedButton.styleFrom(
-                                                  backgroundColor:
-                                                      Colors.transparent,
-                                                  shadowColor:
-                                                      Colors.transparent,
-                                                  foregroundColor: Colors.white,
-                                                  shape: RoundedRectangleBorder(
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                            12),
-                                                  ),
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        if (hasZoom && hasWa)
-                                          const SizedBox(width: 10),
-                                        if (hasWa)
-                                          Expanded(
-                                            child: SizedBox(
-                                              height: 44,
-                                              child: OutlinedButton.icon(
-                                                onPressed: () =>
-                                                    _openUrl(waUrl),
-                                                icon: const Icon(
-                                                  Icons.chat_bubble_rounded,
-                                                  size: 16,
-                                                  color: AppColors.emerald,
-                                                ),
-                                                label: const Text(
-                                                  'VIP WhatsApp',
-                                                  style: TextStyle(
-                                                    color: AppColors.emerald,
-                                                    fontWeight: FontWeight.w700,
-                                                    fontSize: 12.5,
-                                                  ),
-                                                ),
-                                                style: OutlinedButton.styleFrom(
-                                                  backgroundColor:
-                                                      AppColors.emeraldBg,
-                                                  side: const BorderSide(
-                                                    color:
-                                                        AppColors.emeraldBorder,
-                                                  ),
-                                                  shape: RoundedRectangleBorder(
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                            12),
-                                                  ),
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                      ],
-                                    ),
-                                  ],
-                                  if (prepVideoUrl != null &&
-                                      prepVideoUrl.trim().isNotEmpty) ...[
-                                    const SizedBox(height: 10),
                                     SizedBox(
                                       width: double.infinity,
-                                      height: 42,
-                                      child: TextButton.icon(
-                                        onPressed: () =>
-                                            _openUrl(prepVideoUrl),
-                                        icon: const Icon(
-                                          Icons.play_circle_rounded,
-                                          size: 18,
-                                          color: AppColors.info,
+                                      height: 44,
+                                      child: Container(
+                                        decoration: BoxDecoration(
+                                          gradient: isSeatsFull
+                                              ? null
+                                              : AppColors.primaryGradient,
+                                          color: isSeatsFull
+                                              ? AppColors.border
+                                              : null,
+                                          borderRadius:
+                                              BorderRadius.circular(12),
+                                          boxShadow: isSeatsFull
+                                              ? null
+                                              : AppColors.smallShadow,
                                         ),
-                                        label: const Text(
-                                          'Watch Preparation Workshop Video',
-                                          style: TextStyle(
-                                            color: AppColors.info,
-                                            fontSize: 12.5,
-                                            fontWeight: FontWeight.w700,
+                                        child: ElevatedButton.icon(
+                                          onPressed: isSeatsFull
+                                              ? null
+                                              : () => _openRegisterScreen(item),
+                                          icon: Icon(
+                                            isSeatsFull
+                                                ? Icons.block_rounded
+                                                : Icons.how_to_reg_rounded,
+                                            size: 18,
                                           ),
-                                        ),
-                                        style: TextButton.styleFrom(
-                                          backgroundColor: AppColors.infoBgSoft,
-                                          side: const BorderSide(
-                                            color: AppColors.infoBorder,
+                                          label: Text(
+                                            isSeatsFull
+                                                ? 'Seats Full'
+                                                : 'Register',
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.w800,
+                                              fontSize: 13.5,
+                                            ),
                                           ),
-                                          shape: RoundedRectangleBorder(
-                                            borderRadius:
-                                                BorderRadius.circular(12),
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor: Colors.transparent,
+                                            shadowColor: Colors.transparent,
+                                            disabledBackgroundColor:
+                                                Colors.transparent,
+                                            foregroundColor: Colors.white,
+                                            disabledForegroundColor:
+                                                AppColors.textMuted,
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(12),
+                                            ),
                                           ),
                                         ),
                                       ),
                                     ),
+                                  ] else ...[
+                                    if (hasZoom || hasWa) ...[
+                                      const SizedBox(height: 16),
+                                      Row(
+                                        children: [
+                                          if (hasZoom)
+                                            Expanded(
+                                              child: Container(
+                                                height: 44,
+                                                decoration: BoxDecoration(
+                                                  gradient:
+                                                      AppColors.primaryGradient,
+                                                  borderRadius:
+                                                      BorderRadius.circular(12),
+                                                  boxShadow:
+                                                      AppColors.smallShadow,
+                                                ),
+                                                child: ElevatedButton.icon(
+                                                  onPressed: () =>
+                                                      _openUrl(zoomUrl),
+                                                  icon: const Icon(
+                                                    Icons.video_call_rounded,
+                                                    size: 18,
+                                                  ),
+                                                  label: const Text(
+                                                    'Join Zoom',
+                                                    style: TextStyle(
+                                                      fontWeight:
+                                                          FontWeight.w800,
+                                                      fontSize: 13,
+                                                    ),
+                                                  ),
+                                                  style:
+                                                      ElevatedButton.styleFrom(
+                                                    backgroundColor:
+                                                        Colors.transparent,
+                                                    shadowColor:
+                                                        Colors.transparent,
+                                                    foregroundColor:
+                                                        Colors.white,
+                                                    shape:
+                                                        RoundedRectangleBorder(
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                              12),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          if (hasZoom && hasWa)
+                                            const SizedBox(width: 10),
+                                          if (hasWa)
+                                            Expanded(
+                                              child: SizedBox(
+                                                height: 44,
+                                                child: OutlinedButton.icon(
+                                                  onPressed: () =>
+                                                      _openUrl(waUrl),
+                                                  icon: const Icon(
+                                                    Icons.chat_bubble_rounded,
+                                                    size: 16,
+                                                    color: AppColors.emerald,
+                                                  ),
+                                                  label: const Text(
+                                                    'VIP WhatsApp',
+                                                    style: TextStyle(
+                                                      color: AppColors.emerald,
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                      fontSize: 12.5,
+                                                    ),
+                                                  ),
+                                                  style:
+                                                      OutlinedButton.styleFrom(
+                                                    backgroundColor:
+                                                        AppColors.emeraldBg,
+                                                    side: const BorderSide(
+                                                      color: AppColors
+                                                          .emeraldBorder,
+                                                    ),
+                                                    shape:
+                                                        RoundedRectangleBorder(
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                              12),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ],
+                                    if (prepVideoUrl != null &&
+                                        prepVideoUrl.trim().isNotEmpty) ...[
+                                      const SizedBox(height: 10),
+                                      SizedBox(
+                                        width: double.infinity,
+                                        height: 42,
+                                        child: TextButton.icon(
+                                          onPressed: () =>
+                                              _openUrl(prepVideoUrl),
+                                          icon: const Icon(
+                                            Icons.play_circle_rounded,
+                                            size: 18,
+                                            color: AppColors.info,
+                                          ),
+                                          label: const Text(
+                                            'Watch Preparation Workshop Video',
+                                            style: TextStyle(
+                                              color: AppColors.info,
+                                              fontSize: 12.5,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                          style: TextButton.styleFrom(
+                                            backgroundColor:
+                                                AppColors.infoBgSoft,
+                                            side: const BorderSide(
+                                              color: AppColors.infoBorder,
+                                            ),
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(12),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ],
                                 ],
                               ),

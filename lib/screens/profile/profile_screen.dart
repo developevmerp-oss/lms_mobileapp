@@ -5,6 +5,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/form_validators.dart';
 import '../../core/utils/level_helper.dart';
+import '../../core/utils/responsive.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/stats_provider.dart';
 import '../auth/login_screen.dart';
@@ -1036,7 +1037,7 @@ class _ProfileScreenState extends State<ProfileScreen>
             physics: const AlwaysScrollableScrollPhysics(
               parent: BouncingScrollPhysics(),
             ),
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 104),
+            padding: Responsive.pagePadding(context),
             children: [
               _StaggeredEntrance(
                 index: 0,

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/api/api_client.dart';
 import '../../core/api/endpoints.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/responsive.dart';
 import '../../models/reward_model.dart';
 import '../../providers/stats_provider.dart';
 
@@ -813,13 +814,18 @@ class _RewardsScreenState extends State<RewardsScreen> {
               )
             else
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+                padding: EdgeInsets.fromLTRB(
+                  Responsive.horizontalPadding(context),
+                  4,
+                  Responsive.horizontalPadding(context),
+                  24,
+                ),
                 sliver: SliverGrid(
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: Responsive.gridColumns(context),
                     mainAxisSpacing: 14,
                     crossAxisSpacing: 12,
-                    childAspectRatio: 0.58,
+                    childAspectRatio: Responsive.isSmallPhone(context) ? 0.54 : 0.58,
                   ),
                   delegate: SliverChildBuilderDelegate(
                         (context, index) {

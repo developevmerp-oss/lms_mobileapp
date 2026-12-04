@@ -24,21 +24,50 @@ class CourseProvider with ChangeNotifier {
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
 
-  Future<void> fetchCourses() {
-    if (_inFlightCourses != null) return _inFlightCourses!;
-    _inFlightCourses = _fetchCoursesImpl().whenComplete(() => _inFlightCourses = null);
+  Future<void> fetchCourses({
+    String? level,
+    String? access,
+    bool forceRefresh = false,
+  }) {
+    if (!forceRefresh && _inFlightCourses != null) return _inFlightCourses!;
+    _inFlightCourses = _fetchCoursesImpl(
+      level: level,
+      access: access,
+      forceRefresh: forceRefresh,
+    ).whenComplete(() => _inFlightCourses = null);
     return _inFlightCourses!;
   }
 
-  Future<void> _fetchCoursesImpl() async {
-    if (_courses.isEmpty) {
+  Future<void> _fetchCoursesImpl({
+    String? level,
+    String? access,
+    bool forceRefresh = false,
+  }) async {
+    if (_courses.isEmpty || forceRefresh) {
       _isLoading = true;
       _errorMessage = null;
       notifyListeners();
     }
 
     try {
-      final response = await ApiClient.get(Endpoints.courses);
+      final queryParams = <String, String>{};
+      if (level != null &&
+          level.trim().isNotEmpty &&
+          level.trim().toUpperCase() != 'ALL') {
+        queryParams['level'] = level.trim();
+      }
+      if (access != null &&
+          access.trim().isNotEmpty &&
+          access.trim().toUpperCase() != 'ALL') {
+        queryParams['access'] = access.trim();
+      }
+      final url = queryParams.isEmpty
+          ? Endpoints.courses
+          : Uri.parse(Endpoints.courses)
+              .replace(queryParameters: queryParams)
+              .toString();
+
+      final response = await ApiClient.get(url);
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         List<dynamic>? rawList;

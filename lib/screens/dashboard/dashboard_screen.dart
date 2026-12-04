@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/level_helper.dart';
+import '../../core/utils/responsive.dart';
 import '../../models/community_win_model.dart';
 import '../../models/course_model.dart';
 import '../../providers/auth_provider.dart';
@@ -315,7 +316,7 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final AnimationController _pulseController;
   late final Animation<double> _pulseAnimation;
   late final PageController _bannerPageController;
@@ -330,6 +331,7 @@ class _DashboardScreenState extends State<DashboardScreen>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _pulseController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1600),
@@ -367,7 +369,15 @@ class _DashboardScreenState extends State<DashboardScreen>
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      context.read<StatsProvider>().refreshIfNewDay();
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _bannerAutoSlideTimer?.cancel();
     _bannerPageController.dispose();
     _pulseController.dispose();
@@ -808,7 +818,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         color: AppColors.primary,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 104),
+          padding: Responsive.pagePadding(context),
           children: [
             _animatedBlock(
               index: blockIndex++,
@@ -970,13 +980,6 @@ class _DashboardScreenState extends State<DashboardScreen>
                           color: AppColors.roseGold.withValues(alpha: 0.55),
                           width: 1.25,
                         ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppColors.primary.withValues(alpha: 0.2),
-                            blurRadius: 14,
-                            offset: const Offset(0, 5),
-                          ),
-                        ],
                       ),
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(22),
@@ -1897,7 +1900,6 @@ class _DashboardScreenState extends State<DashboardScreen>
     final totalCount = habitsConfig.length;
     final allCompleted = provider.isTodayRoutineCompleted || completedCount >= totalCount;
     const int dailyBundleXp = 10;
-    final int earnedXp = allCompleted ? dailyBundleXp : 0;
 
     int activeIndex = 0;
     for (int i = 0; i < habitsConfig.length; i++) {
@@ -1965,33 +1967,59 @@ class _DashboardScreenState extends State<DashboardScreen>
                                     fontWeight: FontWeight.w800,
                                   ),
                                 ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
-                        ),
-                      ],
-                    ),
-                  ],
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: allCompleted
+                                  ? AppColors.successBg
+                                  : AppColors.amberBg,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              '+$dailyBundleXp XP',
+                              style: TextStyle(
+                                color: allCompleted
+                                    ? AppColors.success
+                                    : AppColors.terracottaDark,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              _CreativePressCard(
-                borderRadius: BorderRadius.circular(12),
-                onTap: _isCompletingAll || allCompleted
-                    ? null
-                    : () async {
-                  setState(() => _isCompletingAll = true);
-                  try {
-                    final msg = await provider.completeAllHabits();
-                    if (context.mounted) {
-                      _showHabitSnackBar(
-                        context,
-                        (msg != null && msg.isNotEmpty)
-                            ? msg
-                            : 'All 6 daily routines completed! +10 XP earned!',
-                      );
-                    }
-                  } catch (_) {
+                const SizedBox(width: 8),
+                _CreativePressCard(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: _isCompletingAll || allCompleted
+                      ? null
+                      : () async {
+                    setState(() => _isCompletingAll = true);
+                    try {
+                      final msg = await provider.completeAllHabits();
+                      if (context.mounted) {
+                        final isErr = msg != null &&
+                            msg.toLowerCase().contains('could not sync');
+                        _showHabitSnackBar(
+                          context,
+                          (msg != null && msg.isNotEmpty)
+                              ? msg
+                              : 'All 6 daily routines completed! +10 XP earned!',
+                          isError: isErr,
+                        );
+                      }
+                    } catch (_) {
                     if (context.mounted) {
                       _showHabitSnackBar(
                         context,
@@ -2071,7 +2099,8 @@ class _DashboardScreenState extends State<DashboardScreen>
                       final updatedCount =
                           provider.todayCompletedHabits.length;
                       if (msg != null && msg.isNotEmpty) {
-                        _showHabitSnackBar(context, msg);
+                        final isErr = msg.toLowerCase().contains('could not sync');
+                        _showHabitSnackBar(context, msg, isError: isErr);
                       } else if (updatedCount >= totalCount) {
                         _showHabitSnackBar(
                           context,
@@ -2080,7 +2109,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                       } else {
                         _showHabitSnackBar(
                           context,
-                          '$updatedCount/$totalCount tasks done â€” complete all 6 for +10 XP.',
+                          '$updatedCount/$totalCount tasks done — complete all 6 for +10 XP.',
                         );
                       }
                     } catch (_) {
@@ -2627,7 +2656,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                     ),
                     SizedBox(width: 2),
                     Icon(
-                      Icons.chevron_right_rounded,
+                      Icons.chevron_right_rounded,   
                       color: AppColors.terracottaDark,
                       size: 17,
                     ),
@@ -3062,44 +3091,35 @@ class _DashboardScreenState extends State<DashboardScreen>
                 final name =
                     (b is Map ? b['name'] : b.name)?.toString() ?? 'Badge';
                 final icon = (b is Map ? b['icon'] : b.icon)?.toString() ?? 'ðŸ†';
-                return _CreativePressCard(
-                  borderRadius: BorderRadius.circular(14),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 8.5,
-                    ),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [
-                          AppColors.cream,
-                          AppColors.accentRoseGold.withValues(alpha: 0.5),
+                return Tooltip(
+                  message: name,
+                  child: _CreativePressCard(
+                    borderRadius: BorderRadius.circular(999),
+                    child: Container(
+                      width: 52,
+                      height: 52,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [
+                            AppColors.cream,
+                            AppColors.accentRoseGold.withValues(alpha: 0.5),
+                          ],
+                        ),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: AppColors.border),
+                        boxShadow: [
+                          BoxShadow(
+                            color: AppColors.textPrimary.withValues(alpha: 0.03),
+                            blurRadius: 6,
+                            offset: const Offset(0, 2),
+                          ),
                         ],
                       ),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: AppColors.border),
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppColors.textPrimary.withValues(alpha: 0.03),
-                          blurRadius: 6,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(icon, style: const TextStyle(fontSize: 16)),
-                        const SizedBox(width: 6),
-                        Text(
-                          name,
-                          style: const TextStyle(
-                            color: AppColors.textPrimary,
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ],
+                      child: Text(
+                        icon,
+                        style: const TextStyle(fontSize: 22),
+                      ),
                     ),
                   ),
                 );
