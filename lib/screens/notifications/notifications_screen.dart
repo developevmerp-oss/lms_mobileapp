@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/responsive.dart';
 import '../../providers/stats_provider.dart';
 
 class NotificationsScreen extends StatelessWidget {
@@ -112,7 +113,7 @@ class NotificationsScreen extends StatelessWidget {
         child: notifications.isEmpty
             ? ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(20, 48, 20, 104),
+                padding: const EdgeInsets.fromLTRB(20, 48, 20, 24),
                 children: [
                   Container(
                     padding: const EdgeInsets.all(28),
@@ -196,7 +197,7 @@ class NotificationsScreen extends StatelessWidget {
               )
             : ListView.builder(
                 physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 104),
+                padding: Responsive.pagePadding(context),
                 itemCount: notifications.length,
                 itemBuilder: (ctx, idx) {
                   final notif = notifications[idx];

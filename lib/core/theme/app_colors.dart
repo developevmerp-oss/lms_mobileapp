@@ -54,13 +54,13 @@ class AppColors {
   // =========================================================================
   // 2. BACKGROUNDS & SURFACES
   // =========================================================================
-  /// Main App Background (Warm Cream)
-  static const Color cream = Color(0xFFFAF8F5);
-  static const Color bgColor = Color(0xFFFAF8F5);
-  static const Color bgLight = Color(0xFFFAF8F5);
-  static const Color creamSoft = Color(0xFFFAF8F5);
-  static const Color creamWarm = Color(0xFFFAF8F5);
-  static const Color bgNav = Color(0xFFFAF8F5);
+  /// Main App Background (White)
+  static const Color cream = Color(0xFFFFFFFF);
+  static const Color bgColor = Color(0xFFFFFFFF);
+  static const Color bgLight = Color(0xFFFFFFFF);
+  static const Color creamSoft = Color(0xFFFFFFFF);
+  static const Color creamWarm = Color(0xFFFFFFFF);
+  static const Color bgNav = Color(0xFFFFFFFF);
 
   /// Background Dot Pattern (1.5px dots spaced at 24px)
   static const Color dotPattern = Color(0xFFE2DED4);
@@ -268,21 +268,31 @@ class AppColors {
   static const Color darkOverlay = Color(0x9914110F);
   static const Color darkOverlayHeavy = Color(0xCC14110F);
 
-  /// Card Shadow: rgba(90, 55, 20, 0.08), Offset (0, 10), Blur 30
+  /// Card Shadow: crisp two-layer warm shadow for white surfaces
   static const List<BoxShadow> cardShadow = [
     BoxShadow(
-      color: Color.fromRGBO(90, 55, 20, 0.08),
-      offset: Offset(0, 10),
-      blurRadius: 30,
+      color: Color.fromRGBO(90, 55, 20, 0.10),
+      offset: Offset(0, 8),
+      blurRadius: 24,
+    ),
+    BoxShadow(
+      color: Color.fromRGBO(90, 55, 20, 0.04),
+      offset: Offset(0, 2),
+      blurRadius: 6,
     ),
   ];
 
-  /// Input / Small Shadow: rgba(90, 55, 20, 0.05), Offset (0, 4), Blur 12
+  /// Input / Small Shadow: subtle warm elevation
   static const List<BoxShadow> smallShadow = [
     BoxShadow(
-      color: Color.fromRGBO(90, 55, 20, 0.05),
+      color: Color.fromRGBO(90, 55, 20, 0.08),
       offset: Offset(0, 4),
       blurRadius: 12,
+    ),
+    BoxShadow(
+      color: Color.fromRGBO(90, 55, 20, 0.03),
+      offset: Offset(0, 1),
+      blurRadius: 3,
     ),
   ];
 

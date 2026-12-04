@@ -3,12 +3,14 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/level_helper.dart';
+import '../../core/utils/responsive.dart';
 import '../../models/course_model.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/course_provider.dart';
 import '../../providers/stats_provider.dart';
 import '../common/course_purchase_sheet.dart';
 import '../common/tier_purchase_dialog.dart';
+import '../main_navigation_screen.dart';
 import 'course_detail_screen.dart';
 
 class CoursesScreen extends StatefulWidget {
@@ -81,8 +83,10 @@ class _CoursesScreenState extends State<CoursesScreen> {
         return false;
       }
       final rawLvl = (c.levelCode ?? '').trim().toUpperCase();
-      final isStandalone =
-          rawLvl.isEmpty || rawLvl == 'NONE' || rawLvl == 'STANDALONE';
+      final isStandalone = rawLvl.isEmpty ||
+          rawLvl == 'NONE' ||
+          rawLvl == 'STANDALONE' ||
+          rawLvl == 'INDIVIDUAL';
       if (isStandalone) {
         return courseProvider.isCourseUnlocked(c, stats, user?.membershipLevel);
       }
@@ -134,7 +138,11 @@ class _CoursesScreenState extends State<CoursesScreen> {
       body: RefreshIndicator(
         onRefresh: () async {
           await Future.wait([
-            courseProvider.fetchCourses(),
+            courseProvider.fetchCourses(
+              level: _selectedLevelFilter,
+              access: _accessFilter,
+              forceRefresh: true,
+            ),
             statsProvider.fetchLevelsAndOffers(),
           ]);
         },
@@ -219,7 +227,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
             // Main Scrollable Content
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 104),
+                padding: Responsive.pagePadding(context, top: 14),
                 children: [
                   // 1. Compact Featured Banners
                   if (featuredCourses.isNotEmpty) ...[
@@ -297,12 +305,12 @@ class _CoursesScreenState extends State<CoursesScreen> {
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
                       itemCount: filteredCourses.length,
-                      gridDelegate:
-                          const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 2,
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: Responsive.gridColumns(context),
                         mainAxisSpacing: 12,
                         crossAxisSpacing: 12,
-                        childAspectRatio: 0.86,
+                        childAspectRatio:
+                            Responsive.courseCardAspectRatio(context),
                       ),
                       itemBuilder: (ctx, idx) {
                         final course = filteredCourses[idx];
@@ -325,22 +333,25 @@ class _CoursesScreenState extends State<CoursesScreen> {
     );
   }
 
-  void _showCourseFilterSheet(
+  Future<void> _showCourseFilterSheet(
     BuildContext context, {
     required List<String> filterOptions,
     required List<Course> visibleCourses,
     required List<dynamic> liveTiers,
     required bool isGeneralLevel,
     required int studentRank,
-  }) {
+  }) async {
     String tempLevel = _selectedLevelFilter;
     String tempAccess = _accessFilter;
 
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => StatefulBuilder(
+    final restoreBottomBar = MainNavigationScreen.hideBottomBar(context);
+    try {
+      await showModalBottomSheet<void>(
+        context: context,
+        useRootNavigator: true,
+        isScrollControlled: true,
+        backgroundColor: Colors.transparent,
+        builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheetState) {
           return Container(
             padding: EdgeInsets.fromLTRB(
@@ -503,6 +514,11 @@ class _CoursesScreenState extends State<CoursesScreen> {
                         _accessFilter = tempAccess;
                       });
                       Navigator.pop(ctx);
+                      context.read<CourseProvider>().fetchCourses(
+                            level: tempLevel,
+                            access: tempAccess,
+                            forceRefresh: true,
+                          );
                     },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppTheme.primaryOrange,
@@ -526,7 +542,10 @@ class _CoursesScreenState extends State<CoursesScreen> {
           );
         },
       ),
-    );
+      );
+    } finally {
+      restoreBottomBar?.call();
+    }
   }
 
   Widget _buildCompactCourseGridCard(
@@ -537,8 +556,10 @@ class _CoursesScreenState extends State<CoursesScreen> {
     required List<dynamic> liveTiers,
   }) {
     final rawLvl = (course.levelCode ?? '').trim().toUpperCase();
-    final isStandalone =
-        rawLvl.isEmpty || rawLvl == 'NONE' || rawLvl == 'STANDALONE';
+    final isStandalone = rawLvl.isEmpty ||
+        rawLvl == 'NONE' ||
+        rawLvl == 'STANDALONE' ||
+        rawLvl == 'INDIVIDUAL';
     final badgeText = isStandalone ? 'INDIVIDUAL' : rawLvl;
     final imgUrl = course.displayImageUrl;
 
@@ -552,11 +573,19 @@ class _CoursesScreenState extends State<CoursesScreen> {
         );
         return;
       }
-      CoursePurchaseSheet.show(
-        context,
-        course: course,
-        tiers: liveTiers.cast(),
-      );
+      if (isStandalone) {
+        CoursePurchaseSheet.show(
+          context,
+          course: course,
+          tiers: liveTiers.cast(),
+        );
+      } else {
+        TierPurchaseDialog.show(
+          context,
+          preselectedTier: rawLvl,
+          tiers: liveTiers.cast(),
+        );
+      }
     }
 
     return InkWell(
@@ -675,7 +704,12 @@ class _CoursesScreenState extends State<CoursesScreen> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          isUnlocked ? 'Open' : 'View details',
+                          isUnlocked
+                              ? 'Open'
+                              : (isStandalone &&
+                                      (course.price?.trim().isNotEmpty == true)
+                                  ? '₹${course.price!.replaceAll(RegExp(r'[^0-9.]'), '')}'
+                                  : 'View details'),
                           style: TextStyle(
                             color: isUnlocked
                                 ? AppColors.emerald
@@ -703,18 +737,21 @@ class _CoursesScreenState extends State<CoursesScreen> {
     );
   }
 
-  void _showGeneralCourseDetailsSheet(
+  Future<void> _showGeneralCourseDetailsSheet(
     BuildContext context,
     Course course,
     String targetTier,
     List<dynamic> liveTiers,
-  ) {
+  ) async {
     final imgUrl = course.displayImageUrl;
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => Container(
+    final restoreBottomBar = MainNavigationScreen.hideBottomBar(context);
+    try {
+      await showModalBottomSheet<void>(
+        context: context,
+        useRootNavigator: true,
+        isScrollControlled: true,
+        backgroundColor: Colors.transparent,
+        builder: (ctx) => Container(
         constraints: BoxConstraints(
           maxHeight: MediaQuery.of(ctx).size.height * 0.84,
         ),
@@ -905,7 +942,10 @@ class _CoursesScreenState extends State<CoursesScreen> {
           ],
         ),
       ),
-    );
+      );
+    } finally {
+      restoreBottomBar?.call();
+    }
   }
 
   Widget _buildPromoBannerCard(
@@ -924,10 +964,13 @@ class _CoursesScreenState extends State<CoursesScreen> {
         ? course.image!
         : course.flyerImage!;
 
+    final bannerWidth =
+        (Responsive.width(context) * 0.76).clamp(230.0, 320.0);
+
     return GestureDetector(
       onTap: () => _handleCourseAction(context, course, isUnlocked),
       child: Container(
-        width: 280,
+        width: bannerWidth,
         margin: const EdgeInsets.only(right: 12),
         decoration: BoxDecoration(
           color: bgColor,

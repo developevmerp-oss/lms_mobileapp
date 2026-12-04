@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/responsive.dart';
 import '../../models/student_stats_model.dart';
 import '../../providers/stats_provider.dart';
+import '../main_navigation_screen.dart';
 
 class TierPurchaseDialog extends StatefulWidget {
   final String preselectedTier;
@@ -15,20 +17,26 @@ class TierPurchaseDialog extends StatefulWidget {
     this.tiers = const [],
   });
 
-  static void show(
+  static Future<void> show(
     BuildContext context, {
     String preselectedTier = 'L1',
     List<LevelTier> tiers = const [],
-  }) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => TierPurchaseDialog(
-        preselectedTier: preselectedTier,
-        tiers: tiers,
-      ),
-    );
+  }) async {
+    final restoreBottomBar = MainNavigationScreen.hideBottomBar(context);
+    try {
+      await showModalBottomSheet<void>(
+        context: context,
+        useRootNavigator: true,
+        isScrollControlled: true,
+        backgroundColor: Colors.transparent,
+        builder: (ctx) => TierPurchaseDialog(
+          preselectedTier: preselectedTier,
+          tiers: tiers,
+        ),
+      );
+    } finally {
+      restoreBottomBar?.call();
+    }
   }
 
   @override
@@ -172,13 +180,18 @@ class _TierPurchaseDialogState extends State<TierPurchaseDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final visibleCatalog = _getVisibleCatalog();
     final activeTier = _getSelectedTierData();
     final benefits = (activeTier['benefits'] as List?)?.cast<String>() ?? const [];
 
-    return Container(
-      height: MediaQuery.of(context).size.height * 0.88,
-      decoration: const BoxDecoration(
+    return Center(
+      heightFactor: 1.0,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: Responsive.maxSheetWidth,
+          maxHeight: MediaQuery.sizeOf(context).height * 0.88,
+        ),
+        child: Container(
+          decoration: const BoxDecoration(
         color: AppColors.cream,
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         border: Border(top: BorderSide(color: AppColors.border, width: 1.2)),
@@ -220,7 +233,7 @@ class _TierPurchaseDialogState extends State<TierPurchaseDialog> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Purches Membership',
+                        'Purchase Membership',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -267,59 +280,7 @@ class _TierPurchaseDialogState extends State<TierPurchaseDialog> {
             ),
           ),
           const Divider(color: AppColors.divider, height: 1),
-
-          // Tier selector tabs
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: visibleCatalog.map((tier) {
-                  final isSelected = tier['code'] == _selectedCode;
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: InkWell(
-                      onTap: () {
-                        setState(() {
-                          _selectedCode = tier['code'];
-                        });
-                      },
-                      borderRadius: BorderRadius.circular(999),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 200),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 9,
-                        ),
-                        decoration: BoxDecoration(
-                          gradient: isSelected ? AppColors.primaryGradient : null,
-                          color: isSelected ? null : AppColors.cardSurface,
-                          borderRadius: BorderRadius.circular(999),
-                          border: Border.all(
-                            color: isSelected
-                                ? AppColors.primary
-                                : AppColors.border,
-                            width: 1.2,
-                          ),
-                          boxShadow: isSelected ? AppColors.smallShadow : null,
-                        ),
-                        child: Text(
-                          '${tier['icon']} ${tier['code']} · ${tier['price']}',
-                          style: TextStyle(
-                            color: isSelected
-                                ? AppColors.white
-                                : AppColors.textPrimary,
-                            fontWeight: FontWeight.w800,
-                            fontSize: 12.5,
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                }).toList(),
-              ),
-            ),
-          ),
+          const SizedBox(height: 14),
 
           // Details content
           Expanded(
@@ -338,44 +299,17 @@ class _TierPurchaseDialogState extends State<TierPurchaseDialog> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Expanded(
-                            child: Text(
-                              '${activeTier['icon']} ${activeTier['name']}',
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontFamily: AppTheme.fontDisplay,
-                                color: AppColors.textPrimary,
-                                fontSize: 18,
-                                fontWeight: FontWeight.w900,
-                                letterSpacing: -0.2,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.accentPeach,
-                              borderRadius: BorderRadius.circular(999),
-                              border: Border.all(color: AppColors.badgeBorder),
-                            ),
-                            child: Text(
-                              activeTier['code'],
-                              style: const TextStyle(
-                                color: AppColors.terracottaDark,
-                                fontWeight: FontWeight.w900,
-                                fontSize: 11,
-                              ),
-                            ),
-                          ),
-                        ],
+                      Text(
+                        '${activeTier['icon']} ${activeTier['name']}',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontFamily: AppTheme.fontDisplay,
+                          color: AppColors.textPrimary,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: -0.2,
+                        ),
                       ),
                       const SizedBox(height: 12),
                       Row(
@@ -626,6 +560,8 @@ class _TierPurchaseDialogState extends State<TierPurchaseDialog> {
             ),
           ),
         ],
+      ),
+      ),
       ),
     );
   }

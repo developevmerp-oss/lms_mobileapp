@@ -238,7 +238,7 @@ class _LiveClassesScreenState extends State<LiveClassesScreen>
       child: items.isEmpty
           ? ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(20, 48, 20, 104),
+        padding: const EdgeInsets.fromLTRB(20, 48, 20, 24),
         children: [
           Container(
             padding: const EdgeInsets.all(24),
@@ -280,7 +280,7 @@ class _LiveClassesScreenState extends State<LiveClassesScreen>
       )
           : ListView.builder(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 104),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
         itemCount: items.length,
         itemBuilder: (context, index) =>
             _buildClassCard(items[index], isReplay: isReplay),

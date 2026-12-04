@@ -67,6 +67,28 @@ class CommunityWin {
     this.createdAt,
   });
 
+  CommunityWin copyWith({
+    int? likes,
+    bool? likedByMe,
+    List<WinComment>? comments,
+  }) {
+    return CommunityWin(
+      id: id,
+      studentName: studentName,
+      studentLevel: studentLevel,
+      title: title,
+      achievement: achievement,
+      amount: amount,
+      image: image,
+      likes: likes ?? this.likes,
+      likedByMe: likedByMe ?? this.likedByMe,
+      comments: comments ?? this.comments,
+      badge: badge,
+      timeAgo: timeAgo,
+      createdAt: createdAt,
+    );
+  }
+
   factory CommunityWin.fromJson(Map<String, dynamic> json) {
     List<WinComment> commentList = [];
     if (json['comments'] is List) {

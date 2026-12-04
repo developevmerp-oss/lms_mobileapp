@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -295,6 +296,48 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
     );
   }
 
+  Widget _buildFeedWinImage(String url) {
+    Widget fallback() => Container(
+          color: AppColors.surfaceMuted,
+          alignment: Alignment.center,
+          child: const Icon(
+            Icons.palette_outlined,
+            size: 46,
+            color: AppColors.textMuted,
+          ),
+        );
+
+    if (url.startsWith('data:image/') && url.contains('base64,')) {
+      try {
+        final bytes = base64Decode(url.split('base64,').last);
+        return Image.memory(
+          bytes,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => fallback(),
+        );
+      } catch (_) {
+        return fallback();
+      }
+    }
+
+    return Image.network(
+      url,
+      fit: BoxFit.cover,
+      loadingBuilder: (_, child, loadingProgress) {
+        if (loadingProgress == null) return child;
+        return Container(
+          color: AppColors.surfaceMuted,
+          alignment: Alignment.center,
+          child: const CircularProgressIndicator(
+            strokeWidth: 2,
+            color: AppColors.primary,
+          ),
+        );
+      },
+      errorBuilder: (_, __, ___) => fallback(),
+    );
+  }
+
   Widget _buildWinPostCard(BuildContext context, CommunityWin win) {
     final community = context.read<CommunityProvider>();
     final hasImage = win.imageUrl != null && win.imageUrl!.trim().isNotEmpty;
@@ -422,30 +465,7 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
                   child: SizedBox(
                     height: 215,
                     width: double.infinity,
-                    child: Image.network(
-                      win.imageUrl!.trim(),
-                      fit: BoxFit.cover,
-                      loadingBuilder: (_, child, loadingProgress) {
-                        if (loadingProgress == null) return child;
-                        return Container(
-                          color: AppColors.surfaceMuted,
-                          alignment: Alignment.center,
-                          child: const CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: AppColors.primary,
-                          ),
-                        );
-                      },
-                      errorBuilder: (_, __, ___) => Container(
-                        color: AppColors.surfaceMuted,
-                        alignment: Alignment.center,
-                        child: const Icon(
-                          Icons.palette_outlined,
-                          size: 46,
-                          color: AppColors.textMuted,
-                        ),
-                      ),
-                    ),
+                    child: _buildFeedWinImage(win.imageUrl!.trim()),
                   ),
                 ),
               ),

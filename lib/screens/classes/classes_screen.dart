@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/responsive.dart';
 import '../../core/utils/level_helper.dart';
 import '../../models/live_class_model.dart';
 import '../../providers/auth_provider.dart';
@@ -566,7 +567,7 @@ class _ClassesScreenState extends State<ClassesScreen>
       onRefresh: () => context.read<ClassProvider>().fetchClasses(),
       child: ListView.builder(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 104),
+        padding: Responsive.pagePadding(context),
         itemCount: classes.length,
         itemBuilder: (ctx, idx) {
           final item = classes[idx];
