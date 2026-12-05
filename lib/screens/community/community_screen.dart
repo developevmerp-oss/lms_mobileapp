@@ -14,6 +14,7 @@ import '../../providers/community_provider.dart';
 import '../../providers/stats_provider.dart';
 import '../common/tier_purchase_dialog.dart';
 import '../main_navigation_screen.dart';
+import 'win_status_viewer_screen.dart';
 
 class CommunityScreen extends StatefulWidget {
   const CommunityScreen({super.key});
@@ -599,7 +600,12 @@ class _CommunityScreenState extends State<CommunityScreen> {
                 ),
               ),
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 16),
+
+            if (community.wins.isNotEmpty) ...[
+              _buildInstagramStoriesRow(context, community.wins),
+              const SizedBox(height: 16),
+            ],
 
             if (community.isLoading && community.wins.isEmpty)
               const Center(
@@ -661,6 +667,136 @@ class _CommunityScreenState extends State<CommunityScreen> {
     );
   }
 
+  Widget _buildInstagramStoriesRow(
+    BuildContext context,
+    List<CommunityWin> wins,
+  ) {
+    final stories = wins.take(15).toList();
+    return SizedBox(
+      height: 92,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
+        itemCount: stories.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 14),
+        itemBuilder: (context, idx) {
+          final win = stories[idx];
+          final initials = win.studentName.trim().isNotEmpty
+              ? win.studentName
+                  .trim()
+                  .split(RegExp(r'\s+'))
+                  .take(2)
+                  .map((p) => p[0].toUpperCase())
+                  .join()
+              : 'A';
+          final url = (win.imageUrl ?? '').trim();
+
+          Widget avatarFallback() => Container(
+                color: AppColors.accentPeach,
+                alignment: Alignment.center,
+                child: Text(
+                  initials,
+                  style: const TextStyle(
+                    color: AppColors.terracottaDark,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              );
+
+          Widget thumb;
+          if (url.startsWith('data:image/') && url.contains('base64,')) {
+            try {
+              thumb = Image.memory(
+                base64Decode(url.split('base64,').last),
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => avatarFallback(),
+              );
+            } catch (_) {
+              thumb = avatarFallback();
+            }
+          } else if (url.isNotEmpty) {
+            thumb = Image.network(
+              url,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => avatarFallback(),
+            );
+          } else {
+            thumb = avatarFallback();
+          }
+
+          return GestureDetector(
+            onTap: () {
+              final studentNameKey = win.studentName.trim().toLowerCase();
+              final studentWins = wins
+                  .where(
+                    (w) => w.studentName.trim().toLowerCase() == studentNameKey,
+                  )
+                  .toList();
+              final storiesToShow =
+                  studentWins.isNotEmpty ? studentWins : [win];
+              final startIdx = storiesToShow.indexWhere(
+                (w) => w.id == win.id && win.id.isNotEmpty,
+              );
+              Navigator.of(context, rootNavigator: true).push(
+                MaterialPageRoute(
+                  builder: (_) => WinStatusViewerScreen(
+                    wins: storiesToShow,
+                    initialIndex: startIdx >= 0 ? startIdx : 0,
+                  ),
+                ),
+              );
+            },
+            child: SizedBox(
+              width: 68,
+              child: Column(
+                children: [
+                  Container(
+                    width: 64,
+                    height: 64,
+                    padding: const EdgeInsets.all(2.5),
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          AppColors.primaryOrange,
+                          AppColors.terracottaDark,
+                          AppColors.roseGold,
+                        ],
+                      ),
+                    ),
+                    child: Container(
+                      padding: const EdgeInsets.all(2),
+                      decoration: const BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                      ),
+                      child: ClipOval(child: thumb),
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    win.studentName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: AppColors.textPrimary,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   Widget _buildWinImage(String url) {
     final trimmed = url.trim();
     if (trimmed.startsWith('data:image/') && trimmed.contains('base64,')) {
@@ -669,7 +805,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
         return Image.memory(
           bytes,
           width: double.infinity,
-          height: 210,
+          height: 280,
           fit: BoxFit.cover,
           errorBuilder: (_, __, ___) => const SizedBox.shrink(),
         );
@@ -680,7 +816,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
     return Image.network(
       trimmed,
       width: double.infinity,
-      height: 210,
+      height: 280,
       fit: BoxFit.cover,
       errorBuilder: (_, __, ___) => const SizedBox.shrink(),
     );
@@ -863,30 +999,25 @@ class _CommunityScreenState extends State<CommunityScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
 
-            // Post Body Copy[cite: 4]
-            Text(
-              _formatPostBody(win),
-              style: TextStyle(
-                color: AppColors.textPrimary.withValues(alpha: 0.9),
-                fontSize: 13,
-                height: 1.45,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-
-            // Optional Artwork Image
+            // Instagram-style Media First (double-tap to like)
             if (win.imageUrl != null && win.imageUrl!.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(16),
-                child: _buildWinImage(win.imageUrl!),
+              GestureDetector(
+                onDoubleTap: () {
+                  if (!win.likedByMe) {
+                    community.likeWin(win.id);
+                  }
+                },
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: _buildWinImage(win.imageUrl!),
+                ),
               ),
+              const SizedBox(height: 10),
             ],
-            const SizedBox(height: 12),
 
-            // Bottom Engagement Bar (Like, Comment, Share on Left + Bookmark on Right)[cite: 4]
+            // Bottom Engagement Bar (Like, Comment, Share on Left + Bookmark on Right)
             Row(
               children: [
                 _AnimatedLikeButton(
@@ -992,6 +1123,30 @@ class _CommunityScreenState extends State<CommunityScreen> {
                   ),
                 ),
               ],
+            ),
+            const SizedBox(height: 8),
+            Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: '${win.studentName} ',
+                    style: const TextStyle(
+                      color: AppColors.textPrimary,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  TextSpan(
+                    text: _formatPostBody(win),
+                    style: TextStyle(
+                      color: AppColors.textPrimary.withValues(alpha: 0.9),
+                      fontSize: 13,
+                      height: 1.4,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
             ),
 
             // Expandable Comments & Inline Comment Input
