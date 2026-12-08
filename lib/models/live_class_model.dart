@@ -14,6 +14,7 @@ class LiveClass {
   final String? joinedAt;
   final bool isWebinar;
   final String? whatsappGroupUrl;
+  final String? imageUrl;
 
   LiveClass({
     required this.id,
@@ -31,6 +32,7 @@ class LiveClass {
     this.joinedAt,
     this.isWebinar = false,
     this.whatsappGroupUrl,
+    this.imageUrl,
   });
 
   factory LiveClass.fromJson(
@@ -58,6 +60,12 @@ class LiveClass {
       joinedAt: json['joinedAt']?.toString(),
       isWebinar: isWebinar || json['isWebinar'] == true,
       whatsappGroupUrl: json['whatsappGroupUrl']?.toString(),
+      imageUrl: (json['imageUrl'] ??
+              json['bannerUrl'] ??
+              json['flyerImage'] ??
+              json['thumbnail'] ??
+              json['image'])
+          ?.toString(),
     );
   }
 }

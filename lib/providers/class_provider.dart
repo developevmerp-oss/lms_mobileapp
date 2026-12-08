@@ -16,18 +16,29 @@ class ClassProvider with ChangeNotifier {
   String? get errorMessage => _errorMessage;
 
   bool _isUpcomingItem(LiveClass c) {
-    if (c.status == 'live') return true;
-    if (c.status == 'completed') return false;
+    final s = c.status.trim().toLowerCase();
+    if (s == 'live') return true;
+    if (s == 'completed' || s == 'ended' || s == 'cancelled') return false;
     try {
       final date = DateTime.parse(c.scheduledAt);
-      return date.isAfter(DateTime.now());
+      final end = date.add(Duration(minutes: c.durationMinutes));
+      return end.isAfter(DateTime.now());
     } catch (_) {
       return c.isWebinar;
     }
   }
 
-  List<LiveClass> get upcomingClasses =>
-      _classes.where(_isUpcomingItem).toList();
+  List<LiveClass> get upcomingClasses {
+    final list = _classes.where(_isUpcomingItem).toList()
+      ..sort((a, b) => a.scheduledAt.compareTo(b.scheduledAt));
+    return list;
+  }
+
+  List<LiveClass> get upcomingWebinars {
+    final list = _webinars.where(_isUpcomingItem).toList()
+      ..sort((a, b) => a.scheduledAt.compareTo(b.scheduledAt));
+    return list;
+  }
 
   List<LiveClass> get pastClasses =>
       _classes.where((c) => !_isUpcomingItem(c)).toList();
@@ -148,6 +159,8 @@ class ClassProvider with ChangeNotifier {
       } else if (errors.isNotEmpty) {
         _errorMessage = 'Partial load issue: ${errors.join(', ')}';
       }
+      debugPrint(
+          '[ClassProvider] Loaded classes=${_classes.length}, webinars=${_webinars.length}');
     } catch (_) {
       _errorMessage = 'Could not load classes and webinars. Check your connection.';
     }

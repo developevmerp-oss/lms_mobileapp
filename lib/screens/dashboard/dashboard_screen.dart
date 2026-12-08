@@ -1,8 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
-
+import '../../core/api/endpoints.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/level_helper.dart';
@@ -18,9 +19,11 @@ import '../classes/classes_screen.dart';
 import '../common/course_purchase_sheet.dart';
 import '../common/tier_purchase_dialog.dart';
 import '../community/community_screen.dart';
+import '../community/win_status_viewer_screen.dart';
 import '../courses/course_detail_screen.dart';
 import '../courses/courses_screen.dart';
 import '../leaderboard/leaderboard_screen.dart';
+import '../main_navigation_screen.dart';
 import '../webinar/webinar_screen.dart';
 import 'general_dashboard_screen.dart';
 
@@ -327,6 +330,10 @@ class _DashboardScreenState extends State<DashboardScreen>
   bool _isUserDraggingBanner = false;
   int _currentBannerPage = 0;
   int _latestSlideCount = 2;
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+  String _courseAccessFilter = 'ALL'; // 'ALL' | 'UNLOCKED' | 'LOCKED'
+  String _selectedCategory = 'ALL'; // 'ALL' | 'L0' | 'L1' | ... | 'INDIVIDUAL'
 
   @override
   void initState() {
@@ -381,7 +388,307 @@ class _DashboardScreenState extends State<DashboardScreen>
     _bannerAutoSlideTimer?.cancel();
     _bannerPageController.dispose();
     _pulseController.dispose();
+    _searchController.dispose();
     super.dispose();
+  }
+
+  Future<void> _showStudentFilterSheet(BuildContext context) async {
+    String tempFilter = _courseAccessFilter;
+    final restoreBottomBar = MainNavigationScreen.hideBottomBar(context);
+    try {
+      await showModalBottomSheet<void>(
+        context: context,
+        useRootNavigator: true,
+        isScrollControlled: true,
+        backgroundColor: Colors.transparent,
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            return Container(
+              padding: EdgeInsets.fromLTRB(
+                20,
+                14,
+                20,
+                20 + MediaQuery.of(ctx).padding.bottom,
+              ),
+              decoration: const BoxDecoration(
+                color: AppColors.cardSurface,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+                border: Border(
+                  top: BorderSide(color: AppColors.border, width: 1.2),
+                ),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 42,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: AppColors.border,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.tune_rounded,
+                        color: AppColors.primary,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 8),
+                      const Expanded(
+                        child: Text(
+                          'Filter Courses',
+                          style: TextStyle(
+                            color: AppColors.textPrimary,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () => setSheetState(() => tempFilter = 'ALL'),
+                        child: const Text(
+                          'Reset',
+                          style: TextStyle(
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Access Status',
+                    style: TextStyle(
+                      color: AppColors.textPrimary,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      ('ALL', 'All Courses'),
+                      ('UNLOCKED', 'Unlocked'),
+                      ('LOCKED', 'Locked'),
+                    ].map((item) {
+                      final selected = tempFilter == item.$1;
+                      return ChoiceChip(
+                        label: Text(item.$2),
+                        selected: selected,
+                        selectedColor: AppColors.primary,
+                        backgroundColor: AppColors.inputBg,
+                        labelStyle: TextStyle(
+                          color: selected ? Colors.white : AppColors.textPrimary,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                        side: BorderSide(
+                          color: selected ? AppColors.primary : AppColors.border,
+                        ),
+                        onSelected: (_) =>
+                            setSheetState(() => tempFilter = item.$1),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 20),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: ElevatedButton(
+                      onPressed: () {
+                        setState(() => _courseAccessFilter = tempFilter);
+                        Navigator.pop(ctx);
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      child: const Text(
+                        'Apply Filter',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 14,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      );
+    } finally {
+      restoreBottomBar?.call();
+    }
+  }
+
+  Widget _buildTopSearchFilterBar(BuildContext context) {
+    final hasFilter = _courseAccessFilter != 'ALL';
+    return Row(
+      children: [
+        Expanded(
+          child: SizedBox(
+            height: 46,
+            child: TextField(
+              controller: _searchController,
+              textInputAction: TextInputAction.search,
+              onChanged: (v) => setState(() => _searchQuery = v.trim().toLowerCase()),
+              style: const TextStyle(
+                color: AppColors.textPrimary,
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+              ),
+              decoration: InputDecoration(
+                hintText: 'Search courses, levels...',
+                hintStyle: const TextStyle(
+                  color: AppColors.textMuted,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                ),
+                prefixIcon: const Icon(
+                  Icons.search_rounded,
+                  color: AppColors.textMuted,
+                  size: 20,
+                ),
+                suffixIcon: _searchQuery.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(
+                          Icons.close_rounded,
+                          size: 18,
+                          color: AppColors.textMuted,
+                        ),
+                        onPressed: () {
+                          _searchController.clear();
+                          setState(() => _searchQuery = '');
+                        },
+                      )
+                    : null,
+                filled: true,
+                fillColor: AppColors.inputBg,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: const BorderSide(color: AppColors.border),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: const BorderSide(color: AppColors.border),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: const BorderSide(
+                    color: AppColors.primary,
+                    width: 1.4,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        InkWell(
+          onTap: () => _showStudentFilterSheet(context),
+          borderRadius: BorderRadius.circular(14),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(
+              color: hasFilter ? AppColors.primary : AppColors.inputBg,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: hasFilter ? AppColors.primary : AppColors.border,
+              ),
+            ),
+            child: Icon(
+              Icons.tune_rounded,
+              size: 20,
+              color: hasFilter ? Colors.white : AppColors.textPrimary,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDynamicCategoryChips(
+    BuildContext context,
+    List<dynamic> liveTiers,
+  ) {
+    final chips = <({String code, String label})>[
+      (code: 'ALL', label: 'All'),
+      ...liveTiers.where((t) => t.isPublished == true).map(
+        (t) {
+          final code = LevelHelper.getLevelCode(t.code?.toString());
+          final name = (t.name?.toString() ?? '').trim();
+          return (code: code, label: name.isNotEmpty ? name : code);
+        },
+      ),
+      (code: 'INDIVIDUAL', label: 'Individual'),
+    ];
+
+    return SizedBox(
+      height: 36,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
+        itemCount: chips.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        itemBuilder: (context, idx) {
+          final chip = chips[idx];
+          final isSelected = _selectedCategory == chip.code;
+          return GestureDetector(
+            onTap: () {
+              if (_selectedCategory == chip.code) return;
+              setState(() => _selectedCategory = chip.code);
+              context.read<CourseProvider>().fetchCourses(
+                    level: chip.code,
+                    forceRefresh: true,
+                  );
+            },
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: isSelected ? AppColors.terracottaDark : AppColors.inputBg,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(
+                  color: isSelected
+                      ? AppColors.terracottaDark
+                      : AppColors.border,
+                ),
+              ),
+              child: Text(
+                chip.label,
+                style: TextStyle(
+                  color: isSelected ? Colors.white : AppColors.textPrimary,
+                  fontSize: 12.5,
+                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
   }
 
   // --- Controller Actions ---
@@ -398,6 +705,8 @@ class _DashboardScreenState extends State<DashboardScreen>
       if (!statsP.isLoading) {
         tasks.add(_runSafeTask(() => statsP.fetchStudentDashboard()));
       }
+    } else {
+      tasks.add(_runSafeTask(() => statsP.fetchOffers()));
     }
     if (!silent || courseP.courses.isEmpty) {
       if (!courseP.isLoading) {
@@ -409,10 +718,8 @@ class _DashboardScreenState extends State<DashboardScreen>
         tasks.add(_runSafeTask(() => communityP.fetchWins()));
       }
     }
-    if (!silent || (classP.classes.isEmpty && classP.webinars.isEmpty)) {
-      if (!classP.isLoading) {
-        tasks.add(_runSafeTask(() => classP.fetchClassesAndWebinars()));
-      }
+    if (!classP.isLoading) {
+      tasks.add(_runSafeTask(() => classP.fetchClassesAndWebinars()));
     }
 
     if (tasks.isNotEmpty) {
@@ -541,44 +848,29 @@ class _DashboardScreenState extends State<DashboardScreen>
   }) {
     final slides = <_SliderBannerItem>[];
 
-    // 1. Active Offers
-    final activeOffers = statsProvider.campaignOffers.whereType<Map>().where((o) {
-      return o['isActive'] != false && o['active'] != false;
-    }).take(2);
-    for (final offer in activeOffers) {
-      final title = (offer['title'] ?? offer['name'] ?? 'Special Studio Offer')
-          .toString()
-          .trim();
-      final desc =
-          (offer['description'] ?? offer['subtitle'] ?? 'Limited time studio deal')
-              .toString()
-              .trim();
-      final targetRaw =
-          (offer['targetLevel'] ?? offer['levelCode'] ?? offer['level'] ?? 'L1')
-              .toString()
-              .trim();
-      final targetCode = LevelHelper.getLevelCode(targetRaw);
-      final targetTier = targetCode == 'GENERAL' ? 'L1' : targetCode;
-      final discountVal = offer['discountValue'] ?? offer['discount'];
-      final discountType = (offer['discountType'] ?? '').toString().toLowerCase();
-      final badgeLabel = discountVal != null
-          ? (discountType.contains('percent')
-              ? 'OFFER · $discountVal% OFF'
-              : 'OFFER · ₹$discountVal OFF')
-          : 'LIMITED OFFER';
+    // 1. Upcoming Webinars
+    final upcomingWebinars = (classProvider.upcomingWebinars.isNotEmpty
+            ? classProvider.upcomingWebinars
+            : classProvider.webinars
+                .where((w) => w.status.toLowerCase() != 'completed'))
+        .take(3);
+    for (final web in upcomingWebinars) {
       slides.add(
         _SliderBannerItem(
-          badge: badgeLabel,
-          title: title,
-          subtitle: desc,
-          ctaText: 'Claim Offer',
-          imageUrl: '',
-          icon: Icons.local_offer_rounded,
-          onTap: () => TierPurchaseDialog.show(
-            context,
-            preselectedTier: targetTier,
-            tiers: statsProvider.liveTiers,
-          ),
+          badge: web.status.toLowerCase() == 'live'
+              ? 'WEBINAR LIVE NOW'
+              : 'UPCOMING WEBINAR',
+          title: web.title,
+          subtitle: '${_formatSessionDate(web.scheduledAt)} · Live Webinar',
+          ctaText: 'View Webinar',
+          imageUrl: _DashboardCourseViewModel._normalizeImageUrl(web.imageUrl),
+          icon: Icons.live_tv_rounded,
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const WebinarScreen()),
+            );
+          },
         ),
       );
     }
@@ -588,7 +880,7 @@ class _DashboardScreenState extends State<DashboardScreen>
             ? classProvider.upcomingClasses
             : classProvider.classes
                 .where((c) => c.status.toLowerCase() != 'completed'))
-        .take(2);
+        .take(3);
     for (final cls in upcomingClasses) {
       slides.add(
         _SliderBannerItem(
@@ -599,37 +891,12 @@ class _DashboardScreenState extends State<DashboardScreen>
           subtitle:
               '${_formatSessionDate(cls.scheduledAt)} · ${cls.instructor ?? 'Vrajangna Patel'}',
           ctaText: 'Join Live Class',
-          imageUrl: '',
+          imageUrl: _DashboardCourseViewModel._normalizeImageUrl(cls.imageUrl),
           icon: Icons.videocam_rounded,
           onTap: () {
             Navigator.push(
               context,
               MaterialPageRoute(builder: (_) => const ClassesScreen()),
-            );
-          },
-        ),
-      );
-    }
-
-    // 3. Upcoming Webinars
-    final upcomingWebinars = classProvider.webinars
-        .where((w) => w.status.toLowerCase() != 'completed')
-        .take(2);
-    for (final web in upcomingWebinars) {
-      slides.add(
-        _SliderBannerItem(
-          badge: web.status.toLowerCase() == 'live'
-              ? 'WEBINAR LIVE NOW'
-              : 'UPCOMING WEBINAR',
-          title: web.title,
-          subtitle: '${_formatSessionDate(web.scheduledAt)} · Live Webinar',
-          ctaText: 'View Webinar',
-          imageUrl: '',
-          icon: Icons.live_tv_rounded,
-          onTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const WebinarScreen()),
             );
           },
         ),
@@ -788,6 +1055,25 @@ class _DashboardScreenState extends State<DashboardScreen>
         return modelSeqRank(a).compareTo(modelSeqRank(b));
       });
 
+    final filteredCourseModels = courseModels.where((m) {
+      if (_courseAccessFilter == 'UNLOCKED' && !m.isUnlocked) return false;
+      if (_courseAccessFilter == 'LOCKED' && m.isUnlocked) return false;
+      if (_selectedCategory != 'ALL') {
+        if (_selectedCategory == 'INDIVIDUAL') {
+          if (m.levelCode != 'INDIVIDUAL') return false;
+        } else {
+          if (LevelHelper.getLevelCode(m.levelCode) != _selectedCategory) {
+            return false;
+          }
+        }
+      }
+      if (_searchQuery.isNotEmpty) {
+        return m.title.toLowerCase().contains(_searchQuery) ||
+            m.levelBadge.toLowerCase().contains(_searchQuery);
+      }
+      return true;
+    }).toList();
+
     final classProvider = context.watch<ClassProvider>();
     final bannerSlides = _buildBannerSlides(
       courseModels,
@@ -820,91 +1106,102 @@ class _DashboardScreenState extends State<DashboardScreen>
           physics: const AlwaysScrollableScrollPhysics(),
           padding: Responsive.pagePadding(context),
           children: [
-            _animatedBlock(
-              index: blockIndex++,
-              child: _buildResinArtBannerSlider(
-                context: context,
-                slides: bannerSlides,
-              ),
-            ),
-            const SizedBox(height: 16),
-            _animatedBlock(
-              index: blockIndex++,
-              child: _buildCommunityFeedBlock(
-                context,
-                communityProvider,
-                feedItems,
-              ),
-            ),
-            const SizedBox(height: 16),
-            if (installmentPlans.isNotEmpty) ...[
-              ...installmentPlans.map(
-                    (plan) => _animatedBlock(
-                  index: blockIndex++,
-                  child: _buildInstallmentBanner(plan),
+            _buildTopSearchFilterBar(context),
+            const SizedBox(height: 14),
+            if (_searchQuery.isEmpty &&
+                _courseAccessFilter == 'ALL' &&
+                _selectedCategory == 'ALL') ...[
+              _animatedBlock(
+                index: blockIndex++,
+                child: _buildResinArtBannerSlider(
+                  context: context,
+                  slides: bannerSlides,
                 ),
               ),
+              const SizedBox(height: 16),
+              _animatedBlock(
+                index: blockIndex++,
+                child: _buildCommunityFeedBlock(
+                  context,
+                  communityProvider,
+                  feedItems,
+                ),
+              ),
+              const SizedBox(height: 16),
+              _animatedBlock(
+                index: blockIndex++,
+                child: _buildOfferBannerAfterStories(
+                  context,
+                  statsProvider.campaignOffers,
+                  liveTiers: statsProvider.liveTiers,
+                ),
+              ),
+              if (installmentPlans.isNotEmpty) ...[
+                ...installmentPlans.map(
+                      (plan) => _animatedBlock(
+                    index: blockIndex++,
+                    child: _buildInstallmentBanner(plan),
+                  ),
+                ),
+              ],
+              _animatedBlock(
+                index: blockIndex++,
+                child: _buildLevelAndXpBlock(
+                  levelCode: studentLevelCode,
+                  points: points,
+                  isSyncing: statsProvider.isLoading,
+                ),
+              ),
+              const SizedBox(height: 16),
+              _animatedBlock(
+                index: blockIndex++,
+                child: _buildStudentLeaderboardBlock(
+                  context,
+                  statsProvider.leaderboardPreview,
+                ),
+              ),
+              const SizedBox(height: 16),
+              _animatedBlock(
+                index: blockIndex++,
+                child: _buildStreakDayProgressCard(
+                  streak: streak,
+                  weekStatus: weekStatus,
+                ),
+              ),
+              const SizedBox(height: 16),
+              _animatedBlock(
+                index: blockIndex++,
+                child: _buildDailyRoutineCard(
+                  context,
+                  statsProvider,
+                  streak: streak,
+                ),
+              ),
+              const SizedBox(height: 16),
             ],
-            _animatedBlock(
-              index: blockIndex++,
-              child: _buildLevelAndXpBlock(
-                levelCode: studentLevelCode,
-                points: points,
-                isSyncing: statsProvider.isLoading,
-              ),
-            ),
-            const SizedBox(height: 16),
-            _animatedBlock(
-              index: blockIndex++,
-              child: _buildStudentLeaderboardBlock(
-                context,
-                statsProvider.leaderboardPreview,
-              ),
-            ),
-            const SizedBox(height: 16),
-            _animatedBlock(
-              index: blockIndex++,
-              child: _buildStreakDayProgressCard(
-                streak: streak,
-                weekStatus: weekStatus,
-              ),
-            ),
-            const SizedBox(height: 16),
-            _animatedBlock(
-              index: blockIndex++,
-              child: _buildDailyRoutineCard(
-                context,
-                statsProvider,
-                streak: streak,
-              ),
-            ),
-            const SizedBox(height: 16),
             _animatedBlock(
               index: blockIndex++,
               child: _buildLevelCoursesSection(
                 context,
-                courseModels,
+                filteredCourseModels,
                 isLoading: courseProvider.isLoading,
               ),
             ),
-            const SizedBox(height: 16),
-            _animatedBlock(
-              index: blockIndex++,
-              child: _buildSkillMasteryCard(context, stats?.skills),
-            ),
-            if (stats?.milestones.isNotEmpty == true) ...[
+            if (_searchQuery.isEmpty &&
+                _courseAccessFilter == 'ALL' &&
+                _selectedCategory == 'ALL') ...[
               const SizedBox(height: 16),
               _animatedBlock(
                 index: blockIndex++,
-                child: _buildMilestonesCard(stats!.milestones),
+                child: _buildSkillMasteryCard(context, stats?.skills),
               ),
-            ],
-            if (stats?.badges.isNotEmpty == true) ...[
-              const SizedBox(height: 16),
-              _animatedBlock(
-                index: blockIndex++,
-                child: _buildBadgesCard(stats!.badges),
-              ),
+              if (stats?.milestones.isNotEmpty == true) ...[
+                const SizedBox(height: 16),
+                _animatedBlock(
+                  index: blockIndex++,
+                  child: _buildMilestonesCard(stats!.milestones),
+                ),
+              ],
             ],
           ],
         ),
@@ -949,7 +1246,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                 return Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
                   child: _CreativePressCard(
-                    borderRadius: BorderRadius.circular(22),
+                    borderRadius: BorderRadius.circular(18),
                     onTap: () {
                       if (slide.onTap != null) {
                         slide.onTap!();
@@ -965,175 +1262,124 @@ class _DashboardScreenState extends State<DashboardScreen>
                       }
                     },
                     child: Container(
+                      clipBehavior: Clip.antiAlias,
                       decoration: BoxDecoration(
                         gradient: const LinearGradient(
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                           colors: [
-                            AppColors.brandBrown,
-                            AppColors.terracottaDark,
-                            AppColors.primary,
+                            Color(0xFF6B7370),
+                            Color(0xFF8C9491),
                           ],
                         ),
-                        borderRadius: BorderRadius.circular(22),
-                        border: Border.all(
-                          color: AppColors.roseGold.withValues(alpha: 0.55),
-                          width: 1.25,
-                        ),
+                        borderRadius: BorderRadius.circular(18),
                       ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(22),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              flex: 6,
-                              child: Padding(
-                                padding: const EdgeInsets.fromLTRB(
-                                  18,
-                                  16,
-                                  12,
-                                  16,
-                                ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  mainAxisAlignment:
-                                  MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Column(
-                                      crossAxisAlignment:
-                                      CrossAxisAlignment.start,
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        if (slide.badge != null &&
-                                            slide.badge!.trim().isNotEmpty) ...[
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 9,
-                                              vertical: 3.5,
-                                            ),
-                                            decoration: BoxDecoration(
-                                              color: Colors.white
-                                                  .withValues(alpha: 0.22),
-                                              borderRadius:
-                                                  BorderRadius.circular(999),
-                                            ),
-                                            child: Text(
-                                              slide.badge!,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: const TextStyle(
-                                                color: Colors.white,
-                                                fontSize: 9.5,
-                                                fontWeight: FontWeight.w800,
-                                                letterSpacing: 0.3,
-                                              ),
-                                            ),
-                                          ),
-                                          const SizedBox(height: 6),
-                                        ],
-                                        Text(
-                                          slide.title,
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 15.5,
-                                            fontWeight: FontWeight.w900,
-                                            height: 1.18,
-                                            letterSpacing: -0.3,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 4),
-                                        Text(
-                                          slide.subtitle,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            color: Colors.white
-                                                .withValues(alpha: 0.88),
-                                            fontSize: 11.5,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 14,
-                                        vertical: 7,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: Colors.white,
-                                        borderRadius: BorderRadius.circular(20),
-                                        boxShadow: [
-                                          BoxShadow(
-                                            color: Colors.black
-                                                .withValues(alpha: 0.14),
-                                            blurRadius: 8,
-                                            offset: const Offset(0, 3),
-                                          ),
-                                        ],
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Text(
-                                            slide.ctaText,
-                                            style: const TextStyle(
-                                              color: AppColors.terracottaDark,
-                                              fontSize: 11.5,
-                                              fontWeight: FontWeight.w900,
-                                            ),
-                                          ),
-                                          const SizedBox(width: 4),
-                                          const Icon(
-                                            Icons.arrow_forward_rounded,
-                                            size: 13,
-                                            color: AppColors.terracottaDark,
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          if (slide.imageUrl.isNotEmpty)
+                            Image.network(
+                              slide.imageUrl,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) =>
+                                  _buildResinBannerArtFallback(
+                                icon: slide.icon,
+                              ),
+                            )
+                          else
+                            _buildResinBannerArtFallback(
+                              icon: slide.icon,
+                            ),
+                          DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.centerLeft,
+                                end: Alignment.centerRight,
+                                colors: [
+                                  const Color(0xFF3B4240)
+                                      .withValues(alpha: 0.78),
+                                  const Color(0xFF3B4240)
+                                      .withValues(alpha: 0.35),
+                                  Colors.transparent,
+                                ],
                               ),
                             ),
-                            Expanded(
-                              flex: 4,
-                              child: Stack(
-                                fit: StackFit.expand,
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+                            child: FractionallySizedBox(
+                              alignment: Alignment.centerLeft,
+                              widthFactor: 0.74,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
                                 children: [
-                                  if (slide.imageUrl.isNotEmpty)
-                                    Image.network(
-                                      slide.imageUrl,
-                                      fit: BoxFit.cover,
-                                      errorBuilder: (_, __, ___) =>
-                                          _buildResinBannerArtFallback(
-                                            icon: slide.icon,
-                                          ),
-                                    )
-                                  else
-                                    _buildResinBannerArtFallback(
-                                      icon: slide.icon,
-                                    ),
-                                  DecoratedBox(
-                                    decoration: BoxDecoration(
-                                      gradient: LinearGradient(
-                                        begin: Alignment.centerLeft,
-                                        end: Alignment.centerRight,
-                                        colors: [
-                                          AppColors.terracottaDark
-                                              .withValues(alpha: 0.72),
-                                          Colors.transparent,
-                                        ],
+                                  Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        slide.title,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontFamily: AppTheme.fontDisplay,
+                                          color: Colors.white,
+                                          fontSize: 19,
+                                          fontWeight: FontWeight.w800,
+                                          height: 1.15,
+                                        ),
                                       ),
+                                      const SizedBox(height: 6),
+                                      Text(
+                                        slide.subtitle,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: Colors.white
+                                              .withValues(alpha: 0.88),
+                                          fontSize: 11.5,
+                                          height: 1.35,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 16,
+                                      vertical: 9,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white,
+                                      borderRadius: BorderRadius.circular(999),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          slide.ctaText,
+                                          style: const TextStyle(
+                                            color: AppColors.textPrimary,
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 6),
+                                        const Icon(
+                                          Icons.arrow_forward_rounded,
+                                          size: 14,
+                                          color: AppColors.textPrimary,
+                                        ),
+                                      ],
                                     ),
                                   ),
                                 ],
                               ),
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -1164,14 +1410,14 @@ class _DashboardScreenState extends State<DashboardScreen>
                   padding: const EdgeInsets.symmetric(vertical: 4),
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 220),
-                    margin: const EdgeInsets.symmetric(horizontal: 4),
-                    width: active ? 20 : 7,
-                    height: 7,
+                    margin: const EdgeInsets.symmetric(horizontal: 3.5),
+                    width: active ? 7 : 5.5,
+                    height: active ? 7 : 5.5,
                     decoration: BoxDecoration(
                       color: active
-                          ? AppColors.primary
-                          : AppColors.border.withValues(alpha: 0.95),
-                      borderRadius: BorderRadius.circular(99),
+                          ? AppColors.textPrimary
+                          : AppColors.inputBorder,
+                      shape: BoxShape.circle,
                     ),
                   ),
                 ),
@@ -1221,12 +1467,423 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   // --- Current Level & API XP Block ---
 
+  Widget _buildOfferBannerAfterStories(
+    BuildContext context,
+    List<dynamic> rawOffers, {
+    required List<dynamic> liveTiers,
+  }) {
+    final now = DateTime.now();
+    final activeOffers = <Map<String, dynamic>>[];
+
+    for (final item in rawOffers) {
+      if (item is! Map) continue;
+      final map = Map<String, dynamic>.from(item);
+      final isActiveVal = map['isActive'] ?? map['active'];
+      if (isActiveVal == false ||
+          isActiveVal == 'false' ||
+          isActiveVal == 0) {
+        continue;
+      }
+      final status = (map['status'] ?? '').toString().trim().toLowerCase();
+      if (status == 'inactive' ||
+          status == 'expired' ||
+          status == 'disabled' ||
+          status == 'draft' ||
+          status == 'ended' ||
+          status == 'paused') {
+        continue;
+      }
+      final startRaw =
+          map['startDate'] ?? map['startAt'] ?? map['startsAt'] ?? map['validFrom'];
+      if (startRaw != null && startRaw.toString().trim().isNotEmpty) {
+        final parsedStart = DateTime.tryParse(startRaw.toString().trim());
+        if (parsedStart != null && parsedStart.isAfter(now)) continue;
+      }
+      final endRaw =
+          map['endDate'] ?? map['endAt'] ?? map['validUntil'] ?? map['expiresAt'];
+      if (endRaw != null && endRaw.toString().trim().isNotEmpty) {
+        final parsedEnd = DateTime.tryParse(endRaw.toString().trim());
+        if (parsedEnd != null && parsedEnd.isBefore(now)) continue;
+      }
+      activeOffers.add(map);
+    }
+
+    if (activeOffers.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    DateTime? parseOfferTime(Map<String, dynamic> o) {
+      final raw = o['updatedAt'] ?? o['createdAt'] ?? o['startDate'];
+      if (raw == null) return null;
+      return DateTime.tryParse(raw.toString().trim());
+    }
+
+    if (activeOffers.length > 1) {
+      activeOffers.sort((a, b) {
+        final tb = parseOfferTime(b);
+        final ta = parseOfferTime(a);
+        if (tb != null && ta != null) return tb.compareTo(ta);
+        if (tb != null) return 1;
+        if (ta != null) return -1;
+        return 0;
+      });
+    }
+
+    String formatNum(dynamic raw) {
+      if (raw is num) {
+        return raw % 1 == 0 ? raw.toInt().toString() : raw.toString();
+      }
+      final parsed = num.tryParse(raw.toString().trim());
+      if (parsed != null) {
+        return parsed % 1 == 0 ? parsed.toInt().toString() : parsed.toString();
+      }
+      return raw.toString().trim();
+    }
+
+    Widget buildCard(Map<String, dynamic> offer) {
+      final discountRaw = offer['discountValue'] ??
+          offer['discount'] ??
+          offer['discountPercent'] ??
+          offer['discountAmount'] ??
+          offer['off'] ??
+          offer['value'];
+      final discountType =
+          (offer['discountType'] ?? offer['type'] ?? '').toString().toLowerCase();
+      final isFlat = discountType.contains('flat') ||
+          discountType.contains('fixed') ||
+          discountType.contains('amount') ||
+          discountType.contains('inr') ||
+          discountType.contains('rs');
+      final String? formattedDiscount =
+          discountRaw != null && discountRaw.toString().trim().isNotEmpty
+              ? formatNum(discountRaw)
+              : null;
+
+      final String rawTitle = (offer['title'] ??
+              offer['name'] ??
+              offer['offerTitle'] ??
+              offer['heading'] ??
+              '')
+          .toString()
+          .trim();
+      final String rawBannerText = (offer['bannerText'] ?? '').toString().trim();
+      final String rawKicker = (offer['kicker'] ??
+              offer['tag'] ??
+              offer['badge'] ??
+              offer['label'] ??
+              '')
+          .toString()
+          .trim();
+      final String kicker = rawKicker.isNotEmpty
+          ? rawKicker.toUpperCase()
+          : (formattedDiscount != null && rawTitle.isNotEmpty
+              ? rawTitle.toUpperCase()
+              : (rawBannerText.isNotEmpty
+                  ? rawBannerText.toUpperCase()
+                  : 'LIMITED OFFER'));
+      final String discountHeadline = formattedDiscount != null
+          ? (isFlat ? '₹$formattedDiscount OFF' : '$formattedDiscount% OFF')
+          : (rawTitle.isNotEmpty ? rawTitle : 'SPECIAL OFFER');
+
+      final String rawDesc = (offer['description'] ??
+              offer['subtitle'] ??
+              offer['details'] ??
+              offer['message'] ??
+              (rawBannerText.isNotEmpty &&
+                      rawBannerText.toLowerCase() != rawTitle.toLowerCase()
+                  ? rawBannerText
+                  : ''))
+          .toString()
+          .trim();
+      final String couponCode =
+          (offer['couponCode'] ?? offer['code'] ?? offer['promoCode'] ?? '')
+              .toString()
+              .trim();
+      final String subtitle;
+      if (rawDesc.isNotEmpty && couponCode.isNotEmpty) {
+        subtitle = '$rawDesc · Code: $couponCode';
+      } else if (rawDesc.isNotEmpty) {
+        subtitle = rawDesc;
+      } else if (couponCode.isNotEmpty) {
+        subtitle = 'Use code $couponCode at checkout';
+      } else {
+        subtitle = 'On studio courses & memberships';
+      }
+
+      final String ctaText =
+          (offer['ctaText'] ?? offer['buttonText'] ?? 'CLAIM NOW')
+              .toString()
+              .trim()
+              .toUpperCase();
+
+      final targetRaw = (offer['targetLevel'] ??
+              offer['levelCode'] ??
+              offer['level'] ??
+              offer['tier'] ??
+              'L1')
+          .toString()
+          .trim();
+      final targetCode = LevelHelper.getLevelCode(targetRaw);
+      final targetTier = targetCode == 'GENERAL' ? 'L1' : targetCode;
+
+      final dynamic rawImg = offer['imageUrl'] ??
+          offer['bannerUrl'] ??
+          offer['bannerImage'] ??
+          offer['offerImage'] ??
+          offer['image'] ??
+          offer['thumbnail'] ??
+          offer['thumbnailUrl'] ??
+          offer['flyerImage'] ??
+          offer['flyerImageUrl'] ??
+          offer['coverImage'] ??
+          offer['posterUrl'] ??
+          offer['poster'] ??
+          offer['mediaUrl'] ??
+          offer['media'] ??
+          offer['photo'] ??
+          offer['img'];
+      String imageUrl = '';
+      if (rawImg is Map) {
+        imageUrl = (rawImg['url'] ??
+                rawImg['secure_url'] ??
+                rawImg['src'] ??
+                rawImg['path'] ??
+                '')
+            .toString()
+            .trim();
+      } else if (rawImg != null) {
+        imageUrl = rawImg.toString().trim();
+      }
+
+      final bool isDataImage =
+          imageUrl.startsWith('data:image/') && imageUrl.contains('base64,');
+      if (imageUrl.isNotEmpty && !isDataImage) {
+        if ((imageUrl.contains('localhost:5000') ||
+                imageUrl.contains('127.0.0.1:5000')) &&
+            !Endpoints.serverBaseUrl.contains('localhost:5000')) {
+          imageUrl = imageUrl.replaceAll(
+            RegExp(r'https?://(localhost|127\.0\.0\.1):5000'),
+            Endpoints.serverBaseUrl,
+          );
+        } else if (!imageUrl.startsWith('http://') &&
+            !imageUrl.startsWith('https://')) {
+          final base = Endpoints.serverBaseUrl;
+          imageUrl =
+              imageUrl.startsWith('/') ? '$base$imageUrl' : '$base/$imageUrl';
+        }
+      }
+
+      Widget? offerImageWidget;
+      if (isDataImage) {
+        try {
+          final bytes = base64Decode(imageUrl.split('base64,').last);
+          offerImageWidget = Image.memory(
+            bytes,
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+          );
+        } catch (_) {}
+      } else if (imageUrl.isNotEmpty) {
+        offerImageWidget = Image.network(
+          imageUrl,
+          fit: BoxFit.cover,
+          loadingBuilder: (context, child, progress) {
+            if (progress == null) return child;
+            return Container(
+              color: const Color(0xFFE7D7C4),
+              alignment: Alignment.center,
+              child: const SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: AppColors.terracottaDark,
+                ),
+              ),
+            );
+          },
+          errorBuilder: (_, error, ___) {
+            debugPrint('[OfferBanner] Image load failed ($imageUrl): $error');
+            return Container(
+              color: const Color(0xFFE7D7C4),
+              alignment: Alignment.center,
+              child: const Icon(
+                Icons.local_offer_rounded,
+                color: AppColors.terracottaDark,
+                size: 34,
+              ),
+            );
+          },
+        );
+      }
+
+      final bool hasImage = offerImageWidget != null;
+
+      return GestureDetector(
+        onTap: () {
+          TierPurchaseDialog.show(
+            context,
+            preselectedTier: targetTier,
+            tiers: liveTiers.cast(),
+          );
+        },
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(20),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 148),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+                colors: [
+                  Color(0xFFF7EFE6),
+                  Color(0xFFEDE0D0),
+                ],
+              ),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Stack(
+              children: [
+                if (hasImage)
+                  Positioned.fill(
+                    child: offerImageWidget,
+                  ),
+                if (hasImage)
+                  Positioned.fill(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.centerLeft,
+                          end: Alignment.centerRight,
+                          stops: const [0.0, 0.58, 1.0],
+                          colors: [
+                            Colors.black.withValues(alpha: 0.70),
+                            Colors.black.withValues(alpha: 0.38),
+                            Colors.black.withValues(alpha: 0.14),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 16, 16, 16),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              kicker,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: hasImage
+                                    ? const Color(0xFFF6D9B8)
+                                    : AppColors.terracottaDark,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.9,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              discountHeadline,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontFamily: AppTheme.fontDisplay,
+                                color: hasImage
+                                    ? Colors.white
+                                    : AppColors.textPrimary,
+                                fontSize: 25,
+                                fontWeight: FontWeight.w900,
+                                height: 1.1,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              subtitle,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: hasImage
+                                    ? Colors.white.withValues(alpha: 0.90)
+                                    : AppColors.textSecondary,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 7,
+                              ),
+                              decoration: BoxDecoration(
+                                color: hasImage
+                                    ? Colors.white
+                                    : AppColors.terracottaDark,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    ctaText.isEmpty ? 'CLAIM NOW' : ctaText,
+                                    style: TextStyle(
+                                      color: hasImage
+                                          ? AppColors.terracottaDark
+                                          : Colors.white,
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: 0.4,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  CircleAvatar(
+                                    radius: 8,
+                                    backgroundColor: hasImage
+                                        ? AppColors.terracottaDark
+                                        : Colors.white,
+                                    child: Icon(
+                                      Icons.arrow_forward_rounded,
+                                      size: 11,
+                                      color: hasImage
+                                          ? Colors.white
+                                          : AppColors.terracottaDark,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: buildCard(activeOffers.first),
+    );
+  }
+
   Widget _buildCommunityFeedBlock(
     BuildContext context,
     CommunityProvider communityProvider,
     List<CommunityWin> feedItems,
   ) {
-    final visibleItems = feedItems.take(1).toList();
+    final visibleItems = feedItems.take(12).toList();
 
     void openCommunityFeed() {
       Navigator.push(
@@ -1235,47 +1892,128 @@ class _DashboardScreenState extends State<DashboardScreen>
       );
     }
 
+    Widget buildStoryAvatar(CommunityWin win) {
+      final imgUrl = _DashboardCourseViewModel._normalizeImageUrl(win.imageUrl);
+      final initials = win.studentName.trim().isNotEmpty
+          ? win.studentName
+              .trim()
+              .split(RegExp(r'\s+'))
+              .take(2)
+              .map((p) => p[0].toUpperCase())
+              .join()
+          : 'A';
+
+      Widget fallback() => Container(
+            color: AppColors.accentPeach,
+            alignment: Alignment.center,
+            child: Text(
+              initials,
+              style: const TextStyle(
+                color: AppColors.terracottaDark,
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          );
+
+      if (imgUrl.startsWith('data:image/') && imgUrl.contains('base64,')) {
+        try {
+          final bytes = base64Decode(imgUrl.split('base64,').last);
+          return Image.memory(
+            bytes,
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => fallback(),
+          );
+        } catch (_) {
+          return fallback();
+        }
+      }
+      if (imgUrl.isNotEmpty) {
+        return Image.network(
+          imgUrl,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => fallback(),
+        );
+      }
+      return fallback();
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             const Expanded(
-              child: Text(
-                'Community Feed',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: AppColors.textPrimary,
-                  fontSize: 17.5,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.25,
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Community Stories',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: AppColors.textPrimary,
+                      fontSize: 17.5,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.25,
+                    ),
+                  ),
+                  SizedBox(height: 2),
+                  Text(
+                    'Real wins from fellow artists',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: AppColors.textMuted,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
               ),
             ),
+            const SizedBox(width: 8),
             GestureDetector(
               onTap: openCommunityFeed,
-              child: const Padding(
-                padding: EdgeInsets.symmetric(vertical: 4, horizontal: 4),
-                child: Text(
-                  'View All',
-                  style: TextStyle(
-                    color: AppColors.terracottaDark,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                  ),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.successBg,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: AppColors.successBorder),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.check_circle_outline_rounded,
+                      size: 13,
+                      color: AppColors.emerald,
+                    ),
+                    SizedBox(width: 4),
+                    Text(
+                      'Verified Wins',
+                      style: TextStyle(
+                        color: AppColors.emerald,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 12),
         if (communityProvider.isLoading && feedItems.isEmpty)
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: _elevatedCardDecoration(radius: 18),
-            child: const Center(
+          const SizedBox(
+            height: 92,
+            child: Center(
               child: SizedBox(
                 width: 22,
                 height: 22,
@@ -1292,188 +2030,95 @@ class _DashboardScreenState extends State<DashboardScreen>
             decoration: _elevatedCardDecoration(radius: 18),
             child: const Center(
               child: Text(
-                'No community posts yet.',
+                'No community stories yet.',
                 style: TextStyle(color: AppColors.textMuted, fontSize: 12.5),
               ),
             ),
           )
         else
-          ...visibleItems.map((win) {
-            final initials = win.studentName.trim().isNotEmpty
-                ? win.studentName
-                    .trim()
-                    .split(RegExp(r'\s+'))
-                    .take(2)
-                    .map((p) => p[0].toUpperCase())
-                    .join()
-                : 'A';
-            final imgUrl = _DashboardCourseViewModel._normalizeImageUrl(
-              win.imageUrl,
-            );
-
-            return InkWell(
-              onTap: openCommunityFeed,
-              borderRadius: BorderRadius.circular(18),
-              child: Container(
-                padding: const EdgeInsets.all(14),
-                decoration: _elevatedCardDecoration(radius: 18),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
+          SizedBox(
+            height: 94,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              itemCount: visibleItems.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 14),
+              itemBuilder: (context, index) {
+                final win = visibleItems[index];
+                return GestureDetector(
+                  onTap: () {
+                    final studentNameKey =
+                        win.studentName.trim().toLowerCase();
+                    final studentWins = feedItems
+                        .where(
+                          (w) =>
+                              w.studentName.trim().toLowerCase() ==
+                              studentNameKey,
+                        )
+                        .toList();
+                    final storiesToShow =
+                        studentWins.isNotEmpty ? studentWins : [win];
+                    final startIdx = storiesToShow.indexWhere(
+                      (w) => w.id == win.id && win.id.isNotEmpty,
+                    );
+                    Navigator.of(context, rootNavigator: true).push(
+                      MaterialPageRoute(
+                        builder: (_) => WinStatusViewerScreen(
+                          wins: storiesToShow,
+                          initialIndex: startIdx >= 0 ? startIdx : 0,
+                        ),
+                      ),
+                    );
+                  },
+                  child: SizedBox(
+                    width: 68,
+                    child: Column(
                       children: [
-                        CircleAvatar(
-                          radius: 16,
-                          backgroundColor: AppColors.accentPeach,
-                          child: Text(
-                            initials,
-                            style: const TextStyle(
-                              color: AppColors.terracottaDark,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
+                        Container(
+                          width: 64,
+                          height: 64,
+                          padding: const EdgeInsets.all(2.5),
+                          decoration: const BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [
+                                AppColors.emerald,
+                                AppColors.amber,
+                              ],
+                            ),
+                          ),
+                          child: Container(
+                            padding: const EdgeInsets.all(2),
+                            decoration: const BoxDecoration(
+                              color: Colors.white,
+                              shape: BoxShape.circle,
+                            ),
+                            child: ClipOval(
+                              child: buildStoryAvatar(win),
                             ),
                           ),
                         ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                win.studentName,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: AppColors.textPrimary,
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              Text(
-                                win.timeAgo,
-                                style: const TextStyle(
-                                  color: AppColors.textMuted,
-                                  fontSize: 11,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        if (win.studentLevel != null &&
-                            win.studentLevel!.trim().isNotEmpty)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.accentPeach,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              LevelHelper.getLevelCode(win.studentLevel),
-                              style: const TextStyle(
-                                color: AppColors.primary,
-                                fontSize: 10,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      win.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: AppColors.textPrimary,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    if (win.achievement.isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        win.achievement,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: AppColors.textSecondary,
-                          fontSize: 12,
-                          height: 1.35,
-                        ),
-                      ),
-                    ],
-                    if (imgUrl.isNotEmpty && !imgUrl.contains('data:image')) ...[
-                      const SizedBox(height: 10),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(12),
-                        child: Image.network(
-                          imgUrl,
-                          height: 130,
-                          width: double.infinity,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) =>
-                              const SizedBox.shrink(),
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Icon(
-                          win.likedByMe
-                              ? Icons.favorite_rounded
-                              : Icons.favorite_border_rounded,
-                          size: 16,
-                          color: win.likedByMe
-                              ? AppColors.error
-                              : AppColors.textMuted,
-                        ),
-                        const SizedBox(width: 4),
+                        const SizedBox(height: 6),
                         Text(
-                          '${win.likes}',
+                          win.studentName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
                           style: const TextStyle(
-                            color: AppColors.textSecondary,
-                            fontSize: 11.5,
+                            color: AppColors.textPrimary,
+                            fontSize: 11,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
-                        const SizedBox(width: 14),
-                        const Icon(
-                          Icons.chat_bubble_outline_rounded,
-                          size: 15,
-                          color: AppColors.textMuted,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          '${win.commentsCount}',
-                          style: const TextStyle(
-                            color: AppColors.textSecondary,
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const Spacer(),
-                        if (win.amount != null && win.amount!.trim().isNotEmpty)
-                          Text(
-                            win.amount!.contains('₹')
-                                ? win.amount!
-                                : '₹${win.amount}',
-                            style: const TextStyle(
-                              color: AppColors.emerald,
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
                       ],
                     ),
-                  ],
-                ),
-              ),
-            );
-          }),
+                  ),
+                );
+              },
+            ),
+          ),
       ],
     );
   }
@@ -3155,7 +3800,24 @@ class _DashboardScreenState extends State<DashboardScreen>
       );
     }
 
-    final top = apiLeaderboard.whereType<Map>().take(3).toList();
+    final top = apiLeaderboard.whereType<Map>().take(5).toList();
+    int readXp(Map row) {
+      final rawXp = row['points'] ?? row['xp'] ?? row['xpPoints'] ?? 0;
+      return rawXp is int ? rawXp : int.tryParse(rawXp.toString()) ?? 0;
+    }
+
+    int maxXp = 1;
+    for (final r in top) {
+      final xp = readXp(r);
+      if (xp > maxXp) maxXp = xp;
+    }
+
+    Color barColorForRank(int idx) {
+      if (idx == 0) return AppColors.amber;
+      if (idx == 1) return AppColors.primary;
+      if (idx == 2) return AppColors.terracottaDark;
+      return AppColors.roseGold;
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -3243,56 +3905,217 @@ class _DashboardScreenState extends State<DashboardScreen>
                   ),
                 )
               : Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 16, 12, 14),
-                  child: top.length == 1
-                      ? _buildDashboardPodiumTile(
-                          rankIndex: 0,
-                          row: top[0],
-                          isCenterChampion: true,
-                          onTap: openLeaderboard,
-                        )
-                      : Row(
-                          crossAxisAlignment: CrossAxisAlignment.end,
+                  padding: const EdgeInsets.fromLTRB(14, 16, 14, 14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        children: [
+                          const Text(
+                            'XP STANDINGS CHART',
+                            style: TextStyle(
+                              color: AppColors.textMuted,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.8,
+                            ),
+                          ),
+                          const Spacer(),
+                          Text(
+                            'TOP ${top.length} ARTISTS',
+                            style: const TextStyle(
+                              color: AppColors.primary,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Divider(
+                        height: 1,
+                        color: AppColors.border.withValues(alpha: 0.7),
+                      ),
+                      const SizedBox(height: 14),
+                      SizedBox(
+                        height: 176,
+                        child: Stack(
                           children: [
-                            Expanded(
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 4),
-                                child: _buildDashboardPodiumTile(
-                                  rankIndex: 1,
-                                  row: top[1],
-                                  isCenterChampion: false,
-                                  onTap: openLeaderboard,
-                                ),
-                              ),
-                            ),
-                            Expanded(
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 4),
-                                child: _buildDashboardPodiumTile(
-                                  rankIndex: 0,
-                                  row: top[0],
-                                  isCenterChampion: true,
-                                  onTap: openLeaderboard,
-                                ),
-                              ),
-                            ),
-                            if (top.length >= 3)
-                              Expanded(
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 4),
-                                  child: _buildDashboardPodiumTile(
-                                    rankIndex: 2,
-                                    row: top[2],
-                                    isCenterChampion: false,
-                                    onTap: openLeaderboard,
+                            Positioned.fill(
+                              bottom: 24,
+                              top: 26,
+                              child: Column(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: List.generate(
+                                  3,
+                                  (_) => Container(
+                                    height: 1,
+                                    color:
+                                        AppColors.border.withValues(alpha: 0.35),
                                   ),
                                 ),
                               ),
+                            ),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                for (int i = 0; i < top.length; i++)
+                                  Expanded(
+                                    child: Builder(
+                                      builder: (context) {
+                                        final row = top[i];
+                                        final xp = readXp(row);
+                                        final ratio =
+                                            (xp / maxXp).clamp(0.22, 1.0);
+                                        final targetBarHeight = ratio * 90.0;
+                                        final color = barColorForRank(i);
+                                        final fullName = (row['name'] ??
+                                                row['studentName'] ??
+                                                'Artist')
+                                            .toString()
+                                            .trim();
+                                        final firstName = fullName.isNotEmpty
+                                            ? fullName
+                                                .split(RegExp(r'\s+'))
+                                                .first
+                                            : 'Artist';
+                                        final initials = fullName.isNotEmpty
+                                            ? fullName
+                                                .split(RegExp(r'\s+'))
+                                                .take(2)
+                                                .map((p) => p[0].toUpperCase())
+                                                .join()
+                                            : 'A';
+
+                                        return GestureDetector(
+                                          onTap: openLeaderboard,
+                                          behavior: HitTestBehavior.opaque,
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 4),
+                                            child: Column(
+                                              mainAxisAlignment:
+                                                  MainAxisAlignment.end,
+                                              children: [
+                                                Text(
+                                                  '$xp',
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: TextStyle(
+                                                    color: i < 3
+                                                        ? color
+                                                        : AppColors
+                                                            .textSecondary,
+                                                    fontSize: 10,
+                                                    fontWeight: FontWeight.w800,
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 4),
+                                                CircleAvatar(
+                                                  radius: 13,
+                                                  backgroundColor: color
+                                                      .withValues(alpha: 0.18),
+                                                  child: Text(
+                                                    initials,
+                                                    style: TextStyle(
+                                                      color: color,
+                                                      fontSize: 10,
+                                                      fontWeight:
+                                                          FontWeight.w900,
+                                                    ),
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 6),
+                                                TweenAnimationBuilder<double>(
+                                                  tween: Tween<double>(
+                                                    begin: 0.0,
+                                                    end: targetBarHeight,
+                                                  ),
+                                                  duration: Duration(
+                                                      milliseconds:
+                                                          550 + (i * 90)),
+                                                  curve: Curves.easeOutCubic,
+                                                  builder: (context, h, _) {
+                                                    return Container(
+                                                      width: double.infinity,
+                                                      height: h,
+                                                      alignment:
+                                                          Alignment.bottomCenter,
+                                                      padding:
+                                                          const EdgeInsets.only(
+                                                              bottom: 4),
+                                                      decoration: BoxDecoration(
+                                                        gradient:
+                                                            LinearGradient(
+                                                          begin: Alignment
+                                                              .topCenter,
+                                                          end: Alignment
+                                                              .bottomCenter,
+                                                          colors: [
+                                                            color,
+                                                            color.withValues(
+                                                                alpha: 0.72),
+                                                          ],
+                                                        ),
+                                                        borderRadius:
+                                                            const BorderRadius
+                                                                .vertical(
+                                                          top: Radius.circular(
+                                                              10),
+                                                          bottom:
+                                                              Radius.circular(
+                                                                  4),
+                                                        ),
+                                                      ),
+                                                      child: h >= 20
+                                                          ? Text(
+                                                              '#${i + 1}',
+                                                              style:
+                                                                  const TextStyle(
+                                                                color: Colors
+                                                                    .white,
+                                                                fontSize: 10,
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .w900,
+                                                              ),
+                                                            )
+                                                          : null,
+                                                    );
+                                                  },
+                                                ),
+                                                const SizedBox(height: 6),
+                                                Text(
+                                                  firstName,
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  textAlign: TextAlign.center,
+                                                  style: const TextStyle(
+                                                    color:
+                                                        AppColors.textPrimary,
+                                                    fontSize: 11,
+                                                    fontWeight: FontWeight.w700,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                  ),
+                              ],
+                            ),
                           ],
                         ),
+                      ),
+                    ],
+                  ),
                 ),
         ),
       ],

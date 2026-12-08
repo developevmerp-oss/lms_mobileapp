@@ -211,6 +211,46 @@ class StatsProvider with ChangeNotifier {
     } catch (_) {}
   }
 
+  List<dynamic>? _extractOfferList(dynamic offersData) {
+    if (offersData is List) return offersData;
+    if (offersData is Map) {
+      final direct = offersData['offers'] ??
+          offersData['activeOffers'] ??
+          offersData['items'] ??
+          offersData['results'] ??
+          offersData['data'];
+      if (direct is List) return direct;
+      if (direct is Map) {
+        final nested = direct['offers'] ??
+            direct['activeOffers'] ??
+            direct['items'] ??
+            direct['results'] ??
+            direct['list'];
+        if (nested is List) return nested;
+      }
+    }
+    return null;
+  }
+
+  Future<void> fetchOffers() async {
+    try {
+      final res = await ApiClient.get(Endpoints.offers);
+      if (res.statusCode == 200) {
+        final data = jsonDecode(res.body);
+        final list = _extractOfferList(data);
+        if (list != null) {
+          _campaignOffers = list;
+          debugPrint('[StatsProvider] Loaded ${list.length} offers from ${Endpoints.offers}');
+          notifyListeners();
+        }
+      } else {
+        debugPrint('[StatsProvider] fetchOffers failed: ${res.statusCode}');
+      }
+    } catch (e) {
+      debugPrint('[StatsProvider] fetchOffers error: $e');
+    }
+  }
+
   Future<void> fetchLevelsAndOffers() async {
     Future<dynamic> safeGetJson(String url) async {
       try {
@@ -249,12 +289,8 @@ class StatsProvider with ChangeNotifier {
     }
 
     if (offersData != null) {
-      final list = offersData is List
-          ? offersData
-          : (offersData is Map
-              ? (offersData['offers'] ?? offersData['data'])
-              : null);
-      if (list is List) {
+      final list = _extractOfferList(offersData);
+      if (list != null) {
         _campaignOffers = list;
       }
     }

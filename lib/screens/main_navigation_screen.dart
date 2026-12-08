@@ -34,7 +34,7 @@ class MainNavigationScreen extends StatefulWidget {
     this.initialIndex = 0,
   });
 
-  /// Temporarily hides the floating bottom navigation bar and returns a
+  /// Temporarily hides the bottom navigation bar and returns a
   /// callback that restores it. Safe to call when not inside
   /// [MainNavigationScreen] (returns null).
   static VoidCallback? hideBottomBar(BuildContext context) {
@@ -181,47 +181,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   }
 
   bool _handleScrollNotification(ScrollNotification notification) {
-    if (notification.depth != 0) return false;
-
-    if (notification is ScrollUpdateNotification) {
-      final currentPixels = notification.metrics.pixels;
-      final delta =
-          notification.scrollDelta ?? (currentPixels - _lastScrollPixels);
-      _lastScrollPixels = currentPixels;
-
-      if (currentPixels <= 12.0) {
-        _scrollStopTimer?.cancel();
-        if (!_isBottomBarVisible && mounted) {
-          setState(() => _isBottomBarVisible = true);
-        }
-      } else if (delta.abs() > 0.5 && currentPixels > 12.0) {
-        if (_isBottomBarVisible && mounted) {
-          setState(() => _isBottomBarVisible = false);
-        }
-        _scheduleShowOnScrollStop();
-      }
-    } else if (notification is ScrollEndNotification) {
-      _scrollStopTimer?.cancel();
-      _lastScrollPixels = notification.metrics.pixels;
-      if (!_isBottomBarVisible && mounted) {
-        setState(() => _isBottomBarVisible = true);
-      }
-    }
-
     return false;
-  }
-
-  // =====================================
-  // SEARCH
-  // =====================================
-
-  void _showSearchMessage() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Search functionality is not available yet.'),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
   }
 
   // =====================================
@@ -285,570 +245,493 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         backgroundColor: AppColors.bgNav,
 
         // =====================================
-        // APP BAR
+        // CENTERED BRAND APP BAR (IMAGE STYLE)
         // =====================================
 
         appBar: _hasNestedRoute
             ? null
             : AppBar(
-        backgroundColor: AppColors.bgNav,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        toolbarHeight: 74,
-        automaticallyImplyLeading: false,
-        titleSpacing: 16,
-        title: Row(
-          children: [
-            Image.asset(
-              'assets/images/logo/logoicon.png',
-              width: 36,
-              height: 36,
-              fit: BoxFit.contain,
-              errorBuilder: (_, __, ___) {
-                return const Icon(
-                  Icons.palette_rounded,
-                  color: AppColors.brandBrown,
-                  size: 32,
-                );
-              },
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Row(
-                    children: [
-                      const Flexible(
-                        child: Text(
-                          'Ravishing Art',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: AppColors.brandBrown,
-                            fontSize: 18,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: -0.4,
-                          ),
-                        ),
-                      ),
-                      if (_selectedIndex == 0) ...[
-                        const SizedBox(width: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 1.5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.amberBg,
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                  const SizedBox(height: 1),
-                  Text(
-                    _getPageTitle(),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: AppColors.textMuted,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          // SEARCH
-          IconButton(
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(
-              minWidth: 36,
-              minHeight: 44,
-            ),
-            icon: const Icon(
-              Icons.search_rounded,
-              color: AppColors.textPrimary,
-              size: 23,
-            ),
-            onPressed: _showSearchMessage,
-          ),
-
-          // NOTIFICATION BELL
-          Stack(
-            clipBehavior: Clip.none,
-            children: [
-              IconButton(
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(
-                  minWidth: 38,
-                  minHeight: 44,
-                ),
-                icon: const Icon(
-                  Icons.notifications_none_rounded,
-                  color: AppColors.textPrimary,
-                  size: 26,
-                ),
-                onPressed: () {
-                  _openScreen(const NotificationsScreen());
-                },
-              ),
-
-              // Show badge only when unread notifications exist.
-              if (unreadNotifsCount > 0)
-                Positioned(
-                  top: 8,
-                  right: 8,
-                  child: Container(
-                    width: 8,
-                    height: 8,
-                    decoration: const BoxDecoration(
-                      color: AppColors.terracottaDark,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-
-          // DRAWER MENU
-          Builder(
-            builder: (ctx) => IconButton(
+          backgroundColor: Colors.white,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          toolbarHeight: 76,
+          centerTitle: true,
+          automaticallyImplyLeading: false,
+          leadingWidth: 56,
+          leading: Padding(
+            padding: const EdgeInsets.only(left: 10),
+            child: IconButton(
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(
-                minWidth: 36,
-                minHeight: 44,
+                minWidth: 40,
+                minHeight: 40,
               ),
               icon: const Icon(
                 Icons.menu_rounded,
                 color: AppColors.textPrimary,
-                size: 25,
+                size: 26,
               ),
               onPressed: () {
-                Scaffold.of(ctx).openEndDrawer();
+                _scaffoldKey.currentState?.openDrawer();
               },
             ),
           ),
+          title: Image.asset(
+            'assets/images/logo/ravishing_art_logo.png',
+            height: 54,
+            fit: BoxFit.contain,
+            errorBuilder: (_, __, ___) {
+              return const Text(
+                'Ravishing Art',
+                style: TextStyle(
+                  color: AppColors.textPrimary,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                ),
+              );
+            },
+          ),
+          actions: [
+            // NOTIFICATION BELL WITH BADGE
+            _HeaderBadgeIconButton(
+              icon: Icons.notifications_none_rounded,
+              iconSize: 25,
+              badgeCount: unreadNotifsCount,
+              badgeColor: AppColors.brandBrown,
+              onTap: () {
+                _openScreen(const NotificationsScreen());
+              },
+            ),
 
-          const SizedBox(width: 10),
-        ],
-      ),
+            const SizedBox(width: 10),
+          ],
+        ),
 
-      // =====================================
-      // END DRAWER
-      // =====================================
+        // =====================================
+        // LEFT FLOATING DRAWER (REFERENCE UI)
+        // =====================================
 
-      endDrawer: Drawer(
-        backgroundColor: AppColors.bgNav,
-        child: SafeArea(
-          child: Column(
-            children: [
-              // USER HEADER
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: const BoxDecoration(
-                  border: Border(
-                    bottom: BorderSide(color: AppColors.borderWarm),
+        drawer: Drawer(
+          width: (MediaQuery.sizeOf(context).width * 0.72).clamp(250.0, 310.0),
+          backgroundColor: Colors.transparent,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          child: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 0, 12),
+              child: Container(
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      AppColors.terracottaDark.withValues(alpha: 0.97),
+                      AppColors.primary.withValues(alpha: 0.97),
+                    ],
+                  ),
+                  borderRadius: BorderRadius.circular(26),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.16),
+                    width: 1,
                   ),
                 ),
-                child: Row(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // USER AVATAR WITH ERROR HANDLING
-                    CircleAvatar(
-                      radius: 24,
-                      backgroundColor: AppColors.primary,
-                      child: ClipOval(
-                        child: SizedBox(
-                          width: 48,
-                          height: 48,
-                          child: avatarUrl.isNotEmpty
-                              ? Image.network(
-                            avatarUrl,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) {
-                              return _buildAvatarFallback(userName);
-                            },
-                          )
-                              : _buildAvatarFallback(userName),
+                    // Close button top-right
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(18, 12, 12, 0),
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: InkWell(
+                          onTap: _closeDrawer,
+                          borderRadius: BorderRadius.circular(999),
+                          child: const Padding(
+                            padding: EdgeInsets.all(6),
+                            child: Icon(
+                              Icons.close_rounded,
+                              color: Colors.white,
+                              size: 20,
+                            ),
+                          ),
                         ),
                       ),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+
+                    // User Header: Avatar + "Hi Name" + Profile pill
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 18),
+                      child: Row(
                         children: [
-                          Text(
-                            userName,
-                            style: const TextStyle(
-                              color: AppColors.textPrimary,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 15,
-                            ),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            userEmail,
-                            style: const TextStyle(
-                              color: AppColors.textMuted,
-                              fontSize: 11,
-                            ),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          const SizedBox(height: 4),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.accentGold,
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              studentLevelCode == 'GENERAL'
-                                  ? 'General Member'
-                                  : '$studentLevelCode Tier',
-                              style: const TextStyle(
-                                color: AppColors.textPrimary,
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold,
+                          CircleAvatar(
+                            radius: 24,
+                            backgroundColor:
+                                Colors.white.withValues(alpha: 0.22),
+                            child: ClipOval(
+                              child: SizedBox(
+                                width: 48,
+                                height: 48,
+                                child: avatarUrl.isNotEmpty
+                                    ? Image.network(
+                                        avatarUrl,
+                                        fit: BoxFit.cover,
+                                        errorBuilder: (_, __, ___) {
+                                          return _buildAvatarFallback(userName);
+                                        },
+                                      )
+                                    : _buildAvatarFallback(userName),
                               ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Hi ${userName.trim().split(RegExp(r'\s+')).first}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 16,
+                                  ),
+                                ),
+                                const SizedBox(height: 5),
+                                InkWell(
+                                  onTap: () {
+                                    _closeDrawer();
+                                    _onBottomNavTapped(3);
+                                  },
+                                  borderRadius: BorderRadius.circular(999),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 3,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(999),
+                                      border: Border.all(
+                                        color: Colors.white
+                                            .withValues(alpha: 0.55),
+                                        width: 0.9,
+                                      ),
+                                    ),
+                                    child: const Text(
+                                      'View Profile',
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ],
                       ),
                     ),
-                  ],
-                ),
-              ),
 
-              // DRAWER MENU ITEMS
-              Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  children: [
-                    // DASHBOARD
-                    _buildDrawerItem(
-                      icon: Icons.space_dashboard_rounded,
-                      title: 'Home (Dashboard)',
-                      isAccessible: true,
-                      onTap: () {
-                        _closeDrawer();
-                        _onBottomNavTapped(0);
-                      },
-                    ),
+                    // DRAWER MENU ITEMS
+                    Expanded(
+                      child: ListView(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        children: [
+                          // DASHBOARD
+                          _buildDrawerItem(
+                            icon: Icons.space_dashboard_rounded,
+                            title: 'Home',
+                            isAccessible: true,
+                            onTap: () {
+                              _closeDrawer();
+                              _onBottomNavTapped(0);
+                            },
+                          ),
 
-                    // COURSES
-                    _buildDrawerItem(
-                      icon: Icons.menu_book_rounded,
-                      title: 'Courses',
-                      isAccessible: true,
-                      onTap: () {
-                        _closeDrawer();
-                        _onBottomNavTapped(1);
-                      },
-                    ),
+                          // COURSES
+                          _buildDrawerItem(
+                            icon: Icons.menu_book_rounded,
+                            title: 'Courses',
+                            isAccessible: true,
+                            onTap: () {
+                              _closeDrawer();
+                              _onBottomNavTapped(1);
+                            },
+                          ),
 
-                    // CLASSES
-                    _buildDrawerItem(
-                      icon: Icons.video_camera_front_rounded,
-                      title: 'Live Classes',
-                      isAccessible:
-                      LevelHelper.isEventsAccessible(effectiveLevel),
-                      requiredLevel: 'Silver Membership',
-                      onTap: () {
-                        _closeDrawer();
-                        if (!LevelHelper.isEventsAccessible(effectiveLevel)) {
-                          _showAccessLock(
-                            featureName: 'Live Classes',
+                          // CLASSES
+                          _buildDrawerItem(
+                            icon: Icons.video_camera_front_rounded,
+                            title: 'Live Classes',
+                            isAccessible:
+                                LevelHelper.isEventsAccessible(effectiveLevel),
                             requiredLevel: 'Silver Membership',
-                            requiredPoints: 500,
-                            currentLevel: studentLevelCode,
-                            currentPoints: points,
-                            description:
-                            'Live interactive coaching calls, weekly mentor Q&A, and attendance XP unlock with Silver Membership.',
-                            tier: 'L1',
-                          );
-                        } else {
-                          _onBottomNavTapped(2);
-                        }
-                      },
-                    ),
+                            onTap: () {
+                              _closeDrawer();
+                              if (!LevelHelper.isEventsAccessible(
+                                effectiveLevel,
+                              )) {
+                                _showAccessLock(
+                                  featureName: 'Live Classes',
+                                  requiredLevel: 'Silver Membership',
+                                  requiredPoints: 500,
+                                  currentLevel: studentLevelCode,
+                                  currentPoints: points,
+                                  description:
+                                      'Live interactive coaching calls, weekly mentor Q&A, and attendance XP unlock with Silver Membership.',
+                                  tier: 'L1',
+                                );
+                              } else {
+                                _onBottomNavTapped(2);
+                              }
+                            },
+                          ),
 
-                    // DAILY TASKS
-                    _buildDrawerItem(
-                      icon: Icons.assignment_turned_in_rounded,
-                      title: 'Daily Tasks & Missions',
-                      isAccessible: LevelHelper.isL0Accessible(effectiveLevel),
-                      requiredLevel: 'Fast Track',
-                      onTap: () {
-                        _closeDrawer();
-                        if (!LevelHelper.isL0Accessible(effectiveLevel)) {
-                          _showAccessLock(
-                            featureName: 'Daily Tasks',
+                          // DAILY TASKS
+                          _buildDrawerItem(
+                            icon: Icons.assignment_turned_in_rounded,
+                            title: 'Daily Tasks',
+                            isAccessible:
+                                LevelHelper.isL0Accessible(effectiveLevel),
                             requiredLevel: 'Fast Track',
-                            requiredPoints: 0,
-                            currentLevel: studentLevelCode,
-                            currentPoints: points,
-                            description:
-                            'Daily resin habits, practice checklists, and assignments to earn bonus XP unlock with Fast Track.',
-                            tier: 'L0',
-                          );
-                        } else {
-                          _openScreen(const TasksScreen());
-                        }
-                      },
-                    ),
+                            onTap: () {
+                              _closeDrawer();
+                              if (!LevelHelper.isL0Accessible(effectiveLevel)) {
+                                _showAccessLock(
+                                  featureName: 'Daily Tasks',
+                                  requiredLevel: 'Fast Track',
+                                  requiredPoints: 0,
+                                  currentLevel: studentLevelCode,
+                                  currentPoints: points,
+                                  description:
+                                      'Daily resin habits, practice checklists, and assignments to earn bonus XP unlock with Fast Track.',
+                                  tier: 'L0',
+                                );
+                              } else {
+                                _openScreen(const TasksScreen());
+                              }
+                            },
+                          ),
 
-                    // WEBINAR (Unlocked for all students including General)
-                    _buildDrawerItem(
-                      icon: Icons.play_lesson_rounded,
-                      title: 'Webinar Hub',
-                      isAccessible: true,
-                      onTap: () {
-                        _closeDrawer();
-                        _openScreen(const WebinarScreen());
-                      },
-                    ),
+                          // WEBINAR
+                          _buildDrawerItem(
+                            icon: Icons.play_lesson_rounded,
+                            title: 'Webinar Hub',
+                            isAccessible: true,
+                            onTap: () {
+                              _closeDrawer();
+                              _openScreen(const WebinarScreen());
+                            },
+                          ),
 
-                    // NORTHSTAR
-                    _buildDrawerItem(
-                      icon: Icons.track_changes_rounded,
-                      title: 'Northstar Revenue Tracker',
-                      isAccessible:
-                      LevelHelper.isNorthstarAccessible(
-                        effectiveLevel,
-                      ),
-                      requiredLevel: 'Diamond Membership',
-                      onTap: () {
-                        _closeDrawer();
-
-                        if (!LevelHelper.isNorthstarAccessible(
-                          effectiveLevel,
-                        )) {
-                          _showAccessLock(
-                            featureName: 'Northstar',
+                          // NORTHSTAR
+                          _buildDrawerItem(
+                            icon: Icons.track_changes_rounded,
+                            title: 'Northstar',
+                            isAccessible: LevelHelper.isNorthstarAccessible(
+                              effectiveLevel,
+                            ),
                             requiredLevel: 'Diamond Membership',
-                            requiredPoints: 10000,
-                            currentLevel: studentLevelCode,
-                            currentPoints: points,
-                            description:
-                            'Northstar revenue tracking, sales goal projections, and 90-day business KPI scorecards unlock with Diamond Membership.',
-                            tier: 'L3',
-                          );
-                        } else {
-                          _openScreen(const NorthstarScreen());
-                        }
-                      },
-                    ),
+                            onTap: () {
+                              _closeDrawer();
+                              if (!LevelHelper.isNorthstarAccessible(
+                                effectiveLevel,
+                              )) {
+                                _showAccessLock(
+                                  featureName: 'Northstar',
+                                  requiredLevel: 'Diamond Membership',
+                                  requiredPoints: 10000,
+                                  currentLevel: studentLevelCode,
+                                  currentPoints: points,
+                                  description:
+                                      'Northstar revenue tracking, sales goal projections, and 90-day business KPI scorecards unlock with Diamond Membership.',
+                                  tier: 'L3',
+                                );
+                              } else {
+                                _openScreen(const NorthstarScreen());
+                              }
+                            },
+                          ),
 
-                    // REWARDS
-                    _buildDrawerItem(
-                      icon: Icons.card_giftcard_rounded,
-                      title: 'Merch store (Rewards)',
-                      isAccessible:
-                      LevelHelper.isL0Accessible(effectiveLevel),
-                      requiredLevel: 'Fast Track',
-                      onTap: () {
-                        _closeDrawer();
-
-                        if (!LevelHelper.isL0Accessible(
-                          effectiveLevel,
-                        )) {
-                          _showAccessLock(
-                            featureName: 'Merch store',
+                          // REWARDS
+                          _buildDrawerItem(
+                            icon: Icons.card_giftcard_rounded,
+                            title: 'Merch Store',
+                            isAccessible:
+                                LevelHelper.isL0Accessible(effectiveLevel),
                             requiredLevel: 'Fast Track',
-                            requiredPoints: 0,
-                            currentLevel: studentLevelCode,
-                            currentPoints: points,
-                            description:
-                            'Exclusive resin art kits, pigments, molds, silicone tools, and official merchandise unlock with Fast Track.',
-                            tier: 'L0',
-                          );
-                        } else {
-                          _openScreen(const RewardsScreen());
-                        }
-                      },
+                            onTap: () {
+                              _closeDrawer();
+                              if (!LevelHelper.isL0Accessible(effectiveLevel)) {
+                                _showAccessLock(
+                                  featureName: 'Merch store',
+                                  requiredLevel: 'Fast Track',
+                                  requiredPoints: 0,
+                                  currentLevel: studentLevelCode,
+                                  currentPoints: points,
+                                  description:
+                                      'Exclusive resin art kits, pigments, molds, silicone tools, and official merchandise unlock with Fast Track.',
+                                  tier: 'L0',
+                                );
+                              } else {
+                                _openScreen(const RewardsScreen());
+                              }
+                            },
+                          ),
+
+                          // LEADERBOARD
+                          _buildDrawerItem(
+                            icon: Icons.leaderboard_rounded,
+                            title: 'Leaderboard',
+                            isAccessible: true,
+                            onTap: () {
+                              _openScreen(const LeaderboardScreen());
+                            },
+                          ),
+
+                          // PORTFOLIO
+                          _buildDrawerItem(
+                            icon: Icons.collections_rounded,
+                            title: 'My Portfolio',
+                            isAccessible: true,
+                            onTap: () {
+                              _openScreen(const PortfolioScreen());
+                            },
+                          ),
+
+                          // CERTIFICATES
+                          _buildDrawerItem(
+                            icon: Icons.workspace_premium_rounded,
+                            title: 'Certificates',
+                            isAccessible: statsProvider.hasEarnedCertificates,
+                            requiredLevel: '1+ Earned',
+                            onTap: () {
+                              _closeDrawer();
+                              if (!statsProvider.hasEarnedCertificates) {
+                                _showAccessLock(
+                                  featureName: 'Certificates Vault',
+                                  requiredLevel: 'Complete a Course',
+                                  requiredPoints: points,
+                                  currentLevel: studentLevelCode,
+                                  currentPoints: points,
+                                  description:
+                                      'Complete a course and earn your first verified certificate to unlock the Certificates Vault.',
+                                  tier: LevelHelper.isGeneral(effectiveLevel)
+                                      ? 'L0'
+                                      : studentLevelCode,
+                                );
+                              } else {
+                                _openScreen(const CertificatesScreen());
+                              }
+                            },
+                          ),
+
+                          // AFFILIATE
+                          _buildDrawerItem(
+                            icon: Icons.share_rounded,
+                            title: 'Affiliate Program',
+                            isAccessible: true,
+                            onTap: () {
+                              _openScreen(const AffiliateScreen());
+                            },
+                          ),
+                        ],
+                      ),
                     ),
 
-                    const Divider(
-                      color: AppColors.borderWarm,
-                      height: 16,
-                    ),
-
-                    // LEADERBOARD
-                    _buildDrawerItem(
-                      icon: Icons.leaderboard_rounded,
-                      title: 'Global Leaderboard',
-                      isAccessible: true,
-                      onTap: () {
-                        _openScreen(const LeaderboardScreen());
-                      },
-                    ),
-
-                    // PORTFOLIO
-                    _buildDrawerItem(
-                      icon: Icons.collections_rounded,
-                      title: 'My Artwork Portfolio',
-                      isAccessible: true,
-                      onTap: () {
-                        _openScreen(const PortfolioScreen());
-                      },
-                    ),
-
-                    // CERTIFICATES (Unlocks when student earns at least 1 certificate)
-                    _buildDrawerItem(
-                      icon: Icons.workspace_premium_rounded,
-                      title: 'Certificates Vault',
-                      isAccessible: statsProvider.hasEarnedCertificates,
-                      requiredLevel: '1+ Earned',
-                      onTap: () {
-                        _closeDrawer();
-                        if (!statsProvider.hasEarnedCertificates) {
-                          _showAccessLock(
-                            featureName: 'Certificates Vault',
-                            requiredLevel: 'Complete a Course',
-                            requiredPoints: points,
-                            currentLevel: studentLevelCode,
-                            currentPoints: points,
-                            description:
-                                'Complete a course and earn your first verified certificate to unlock the Certificates Vault.',
-                            tier: LevelHelper.isGeneral(effectiveLevel)
-                                ? 'L0'
-                                : studentLevelCode,
-                          );
-                        } else {
-                          _openScreen(const CertificatesScreen());
-                        }
-                      },
-                    ),
-
-                    // AFFILIATE
-                    _buildDrawerItem(
-                      icon: Icons.share_rounded,
-                      title: 'Affiliate Partner Program',
-                      isAccessible: true,
-                      onTap: () {
-                        _openScreen(const AffiliateScreen());
-                      },
+                    // BOTTOM LOGOUT
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 18),
+                      child: InkWell(
+                        onTap: () async {
+                          _closeDrawer();
+                          await auth.logout();
+                        },
+                        borderRadius: BorderRadius.circular(12),
+                        child: const Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.power_settings_new_rounded,
+                                color: Colors.white,
+                                size: 20,
+                              ),
+                              SizedBox(width: 14),
+                              Text(
+                                'Logout',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     ),
                   ],
                 ),
               ),
+            ),
+          ),
+        ),
 
-              // LOGOUT
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: const BoxDecoration(
-                  border: Border(
-                    top: BorderSide(color: AppColors.borderWarm),
-                  ),
-                ),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: () async {
-                      _closeDrawer();
-                      await auth.logout();
-                    },
-                    icon: const Icon(
-                      Icons.logout_rounded,
-                      color: Colors.redAccent,
-                      size: 18,
-                    ),
-                    label: const Text(
-                      'Sign Out',
-                      style: TextStyle(
-                        color: Colors.redAccent,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    style: OutlinedButton.styleFrom(
-                      side: BorderSide(
-                        color: Colors.redAccent.withValues(alpha: 0.3),
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+        // =====================================
+        // BODY + REFERENCE-STYLE BOTTOM BAR
+        // =====================================
+
+        body: NotificationListener<ScrollNotification>(
+          onNotification: _handleScrollNotification,
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: Navigator(
+                  key: _nestedNavKey,
+                  observers: [_nestedObserver],
+                  onGenerateRoute: (_) => MaterialPageRoute(
+                    builder: (_) => ValueListenableBuilder<int>(
+                      valueListenable: _selectedIndexNotifier,
+                      builder: (_, activeIndex, __) => IndexedStack(
+                        index: activeIndex,
+                        children: _screens,
                       ),
                     ),
                   ),
                 ),
               ),
+              if (MediaQuery.viewInsetsOf(context).bottom == 0)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: _ScrollHiddenBottomBar(
+                    isVisible: _isBottomBarVisible && _bottomBarHideCount == 0,
+                    selectedIndex: _selectedIndex,
+                    borderColor: AppColors.borderWarm,
+                    textColor: AppColors.textPrimary,
+                    activeCircleColor: AppColors.brandBrown,
+                    inactiveIconColor: AppColors.textMuted,
+                    onTap: _onBottomNavTapped,
+                  ),
+                ),
             ],
           ),
         ),
       ),
-
-      // =====================================
-      // BODY + ALL-IN-ONE SCROLL-HIDDEN BOTTOM BAR
-      // =====================================
-
-      body: NotificationListener<ScrollNotification>(
-        onNotification: _handleScrollNotification,
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: Navigator(
-                key: _nestedNavKey,
-                observers: [_nestedObserver],
-                onGenerateRoute: (_) => MaterialPageRoute(
-                  builder: (_) => ValueListenableBuilder<int>(
-                    valueListenable: _selectedIndexNotifier,
-                    builder: (_, activeIndex, __) => IndexedStack(
-                      index: activeIndex,
-                      children: _screens,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: _ScrollHiddenBottomBar(
-                isVisible: _isBottomBarVisible && _bottomBarHideCount == 0,
-                selectedIndex: _selectedIndex,
-                borderColor: AppColors.borderWarm,
-                textColor: AppColors.textPrimary,
-                pillBgColor: AppColors.navPillBg,
-                pillAccentColor: AppColors.navPillAccent,
-                onTap: _onBottomNavTapped,
-              ),
-            ),
-          ],
-        ),
-      ),
-      ),
     );
-  }
-
-  // =====================================
-  // PAGE TITLE
-  // =====================================
-
-  String _getPageTitle() {
-    switch (_selectedIndex) {
-      case 0:
-        return 'Home';
-      case 1:
-        return 'Courses';
-      case 2:
-        return 'Live Classes';
-      case 3:
-        return 'Profile';
-      default:
-        return 'Home';
-    }
   }
 
   // =====================================
@@ -926,9 +809,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       featureName: featureName,
       requiredLevel: requiredLevel,
       requiredPoints: requiredPoints,
-      currentLevel: currentLevel == 'GENERAL'
-          ? 'General Member'
-          : currentLevel,
+      currentLevel: currentLevel == 'GENERAL' ? 'General Member' : currentLevel,
       currentPoints: currentPoints,
       description: description,
       onUpgrade: () {
@@ -951,42 +832,106 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     String? requiredLevel,
     required VoidCallback onTap,
   }) {
+    final color = isAccessible
+        ? Colors.white
+        : Colors.white.withValues(alpha: 0.60);
     return ListTile(
+      dense: true,
+      visualDensity: const VisualDensity(vertical: -1),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       leading: Icon(
         icon,
-        color: isAccessible ? AppColors.textPrimary : AppColors.textMuted,
-        size: 20,
+        color: color,
+        size: 19,
       ),
       title: Text(
         title,
         style: TextStyle(
-          color: isAccessible ? AppColors.textPrimary : AppColors.textMuted,
-          fontSize: 13,
-          fontWeight: isAccessible ? FontWeight.w600 : FontWeight.normal,
+          color: color,
+          fontSize: 13.5,
+          fontWeight: isAccessible ? FontWeight.w500 : FontWeight.w400,
         ),
       ),
       trailing: !isAccessible
-          ? Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: 6,
-          vertical: 2,
-        ),
-        decoration: BoxDecoration(
-          color: AppColors.accentGold.withValues(alpha: 0.5),
-          borderRadius: BorderRadius.circular(6),
-        ),
-        child: const Icon(
-          Icons.lock_rounded,
-          color: AppColors.gold,
-          size: 12,
-        ),
-      )
-          : const Icon(
-        Icons.chevron_right_rounded,
-        color: AppColors.textMuted,
-        size: 18,
-      ),
+          ? Icon(
+              Icons.lock_outline_rounded,
+              color: Colors.white.withValues(alpha: 0.65),
+              size: 15,
+            )
+          : null,
       onTap: onTap,
+    );
+  }
+}
+
+class _HeaderBadgeIconButton extends StatelessWidget {
+  final IconData icon;
+  final double iconSize;
+  final int badgeCount;
+  final Color badgeColor;
+  final VoidCallback onTap;
+
+  const _HeaderBadgeIconButton({
+    required this.icon,
+    required this.iconSize,
+    required this.badgeCount,
+    required this.badgeColor,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final badgeText = badgeCount > 9 ? '9+' : '$badgeCount';
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(20),
+      child: SizedBox(
+        width: 40,
+        height: 44,
+        child: Stack(
+          clipBehavior: Clip.none,
+          alignment: Alignment.center,
+          children: [
+            Icon(
+              icon,
+              color: AppColors.textPrimary,
+              size: iconSize,
+            ),
+            if (badgeCount > 0)
+              Positioned(
+                top: 4,
+                right: 3,
+                child: Container(
+                  constraints: const BoxConstraints(
+                    minWidth: 16,
+                    minHeight: 16,
+                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 3),
+                  decoration: BoxDecoration(
+                    color: badgeColor,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: AppColors.bgNav,
+                      width: 1.5,
+                    ),
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    badgeText,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 9,
+                      fontWeight: FontWeight.w800,
+                      height: 1.0,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -996,8 +941,8 @@ class _ScrollHiddenBottomBar extends StatelessWidget {
   final int selectedIndex;
   final Color borderColor;
   final Color textColor;
-  final Color pillBgColor;
-  final Color pillAccentColor;
+  final Color activeCircleColor;
+  final Color inactiveIconColor;
   final ValueChanged<int> onTap;
 
   const _ScrollHiddenBottomBar({
@@ -1005,15 +950,15 @@ class _ScrollHiddenBottomBar extends StatelessWidget {
     required this.selectedIndex,
     required this.borderColor,
     required this.textColor,
-    required this.pillBgColor,
-    required this.pillAccentColor,
+    required this.activeCircleColor,
+    required this.inactiveIconColor,
     required this.onTap,
   });
 
   static const List<_NavTabData> _tabs = [
     _NavTabData(
-      inactiveIcon: Icons.home,
-      activeIcon: Icons.home,
+      inactiveIcon: Icons.home_outlined,
+      activeIcon: Icons.home_rounded,
       label: 'Home',
     ),
     _NavTabData(
@@ -1036,114 +981,134 @@ class _ScrollHiddenBottomBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.of(context).padding.bottom;
+    final horizontalPadding = Responsive.isSmallPhone(context) ? 8.0 : 14.0;
 
     return IgnorePointer(
       ignoring: !isVisible,
       child: AnimatedSlide(
-        duration: const Duration(milliseconds: 280),
+        duration: const Duration(milliseconds: 260),
         curve: Curves.easeOutCubic,
-        offset: isVisible ? Offset.zero : const Offset(0, 1.45),
+        offset: isVisible ? Offset.zero : const Offset(0, 1.3),
         child: AnimatedOpacity(
-          duration: const Duration(milliseconds: 220),
+          duration: const Duration(milliseconds: 200),
           curve: Curves.easeInOut,
           opacity: isVisible ? 1.0 : 0.0,
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              Responsive.isSmallPhone(context) ? 10 : 14,
-              6,
-              Responsive.isSmallPhone(context) ? 10 : 14,
-              10 + bottomInset,
-            ),
-            child: Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 8,
-                vertical: 6,
-              ),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(28),
-                border: Border.all(
-                  color: AppColors.borderWarm,
-                  width: 1.2,
+          child: Container(
+            width: double.infinity,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              border: Border(
+                top: BorderSide(
+                  color: borderColor,
+                  width: 1.0,
                 ),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppColors.textPrimary.withValues(alpha: 0.07),
-                    blurRadius: 16,
-                    offset: const Offset(0, 5),
-                  ),
-                ],
               ),
-              child: Row(
-                children: List.generate(_tabs.length, (index) {
-                  final tab = _tabs[index];
-                  final isSelected = selectedIndex == index;
+            ),
+            padding: EdgeInsets.fromLTRB(
+              horizontalPadding,
+              5,
+              horizontalPadding,
+              5 + bottomInset,
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: List.generate(_tabs.length, (index) {
+                final tab = _tabs[index];
+                final isSelected = selectedIndex == index;
 
-                  return Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 2),
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => onTap(index),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 250),
+                return Expanded(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => onTap(index),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 220),
                           curve: Curves.easeOutCubic,
-                          padding: const EdgeInsets.symmetric(
-                            vertical: 7,
-                            horizontal: 6,
-                          ),
+                          width: 34,
+                          height: 34,
                           decoration: BoxDecoration(
-                            color: isSelected ? pillBgColor : Colors.transparent,
-                            borderRadius: BorderRadius.circular(22),
+                            color: isSelected
+                                ? activeCircleColor
+                                : Colors.transparent,
+                            shape: BoxShape.circle,
                           ),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            mainAxisAlignment: MainAxisAlignment.center,
+                          alignment: Alignment.center,
+                          child: Stack(
+                            clipBehavior: Clip.none,
+                            alignment: Alignment.center,
                             children: [
-                              AnimatedScale(
-                                scale: isSelected ? 1.12 : 1.0,
-                                duration: const Duration(milliseconds: 240),
-                                curve: Curves.easeOutBack,
-                                child: Icon(
-                                  isSelected
-                                      ? tab.activeIcon
-                                      : tab.inactiveIcon,
-                                  color: isSelected
-                                      ? pillAccentColor
-                                      : AppColors.textMuted,
-                                  size: 21,
-                                ),
+                              Icon(
+                                isSelected
+                                    ? tab.activeIcon
+                                    : tab.inactiveIcon,
+                                color: isSelected
+                                    ? Colors.white
+                                    : inactiveIconColor,
+                                size: 23,
                               ),
-                              const SizedBox(height: 3),
-                              FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: AnimatedDefaultTextStyle(
-                                  duration: const Duration(milliseconds: 220),
-                                  curve: Curves.easeOut,
-                                  style: TextStyle(
-                                    color: isSelected
-                                        ? pillAccentColor
-                                        : AppColors.textMuted,
-                                    fontSize: isSelected ? 11 : 10.5,
-                                    fontWeight: isSelected
-                                        ? FontWeight.w800
-                                        : FontWeight.w600,
-                                    letterSpacing: isSelected ? -0.2 : 0,
-                                  ),
-                                  child: Text(
-                                    tab.label,
-                                    maxLines: 1,
+                              if (tab.badgeCount > 0)
+                                Positioned(
+                                  top: -4,
+                                  right: -7,
+                                  child: Container(
+                                    constraints: const BoxConstraints(
+                                      minWidth: 15,
+                                      minHeight: 15,
+                                    ),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 3,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: activeCircleColor,
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: Colors.white,
+                                        width: 1.5,
+                                      ),
+                                    ),
+                                    alignment: Alignment.center,
+                                    child: Text(
+                                      tab.badgeCount > 9
+                                          ? '9+'
+                                          : '${tab.badgeCount}',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 8.5,
+                                        fontWeight: FontWeight.w800,
+                                        height: 1.0,
+                                      ),
+                                    ),
                                   ),
                                 ),
-                              ),
                             ],
                           ),
                         ),
-                      ),
+                        const SizedBox(height: 2),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            tab.label,
+                            maxLines: 1,
+                            style: TextStyle(
+                              color: isSelected
+                                  ? textColor
+                                  : inactiveIconColor,
+                              fontSize: 10,
+                              fontWeight: isSelected
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                              letterSpacing: -0.1,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                  );
-                }),
-              ),
+                  ),
+                );
+              }),
             ),
           ),
         ),
@@ -1156,11 +1121,13 @@ class _NavTabData {
   final IconData inactiveIcon;
   final IconData activeIcon;
   final String label;
+  final int badgeCount;
 
   const _NavTabData({
     required this.inactiveIcon,
     required this.activeIcon,
     required this.label,
+    this.badgeCount = 0,
   });
 }
 
