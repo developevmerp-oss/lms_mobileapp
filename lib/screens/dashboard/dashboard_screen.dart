@@ -10,6 +10,7 @@ import '../../core/utils/level_helper.dart';
 import '../../core/utils/responsive.dart';
 import '../../models/community_win_model.dart';
 import '../../models/course_model.dart';
+import '../../models/student_stats_model.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/class_provider.dart';
 import '../../providers/community_provider.dart';
@@ -17,6 +18,7 @@ import '../../providers/course_provider.dart';
 import '../../providers/stats_provider.dart';
 import '../classes/classes_screen.dart';
 import '../common/course_purchase_sheet.dart';
+import '../common/dashboard_shared_widgets.dart';
 import '../common/tier_purchase_dialog.dart';
 import '../community/community_screen.dart';
 import '../community/win_status_viewer_screen.dart';
@@ -1130,10 +1132,15 @@ class _DashboardScreenState extends State<DashboardScreen>
               const SizedBox(height: 16),
               _animatedBlock(
                 index: blockIndex++,
-                child: _buildOfferBannerAfterStories(
-                  context,
-                  statsProvider.campaignOffers,
-                  liveTiers: statsProvider.liveTiers,
+                child: OfferBannerCard(
+                  offer: statsProvider.latestActiveOffer,
+                  defaultTier: statsProvider.defaultTierCode,
+                  bottomSpacing: 16,
+                  onClaim: (tier) => TierPurchaseDialog.show(
+                    context,
+                    preselectedTier: tier,
+                    tiers: statsProvider.liveTiers,
+                  ),
                 ),
               ),
               if (installmentPlans.isNotEmpty) ...[
@@ -1155,9 +1162,16 @@ class _DashboardScreenState extends State<DashboardScreen>
               const SizedBox(height: 16),
               _animatedBlock(
                 index: blockIndex++,
-                child: _buildStudentLeaderboardBlock(
-                  context,
-                  statsProvider.leaderboardPreview,
+                child: LeaderboardChartCard(
+                  apiLeaderboard: statsProvider.leaderboardPreview,
+                  actionLabel: 'View All',
+                  onActionTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => const LeaderboardScreen()),
+                    );
+                  },
                 ),
               ),
               const SizedBox(height: 16),
@@ -1469,226 +1483,40 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   Widget _buildOfferBannerAfterStories(
     BuildContext context,
-    List<dynamic> rawOffers, {
+    CampaignOffer? offer, {
     required List<dynamic> liveTiers,
   }) {
-    final now = DateTime.now();
-    final activeOffers = <Map<String, dynamic>>[];
-
-    for (final item in rawOffers) {
-      if (item is! Map) continue;
-      final map = Map<String, dynamic>.from(item);
-      final isActiveVal = map['isActive'] ?? map['active'];
-      if (isActiveVal == false ||
-          isActiveVal == 'false' ||
-          isActiveVal == 0) {
-        continue;
-      }
-      final status = (map['status'] ?? '').toString().trim().toLowerCase();
-      if (status == 'inactive' ||
-          status == 'expired' ||
-          status == 'disabled' ||
-          status == 'draft' ||
-          status == 'ended' ||
-          status == 'paused') {
-        continue;
-      }
-      final startRaw =
-          map['startDate'] ?? map['startAt'] ?? map['startsAt'] ?? map['validFrom'];
-      if (startRaw != null && startRaw.toString().trim().isNotEmpty) {
-        final parsedStart = DateTime.tryParse(startRaw.toString().trim());
-        if (parsedStart != null && parsedStart.isAfter(now)) continue;
-      }
-      final endRaw =
-          map['endDate'] ?? map['endAt'] ?? map['validUntil'] ?? map['expiresAt'];
-      if (endRaw != null && endRaw.toString().trim().isNotEmpty) {
-        final parsedEnd = DateTime.tryParse(endRaw.toString().trim());
-        if (parsedEnd != null && parsedEnd.isBefore(now)) continue;
-      }
-      activeOffers.add(map);
-    }
-
-    if (activeOffers.isEmpty) {
+    if (offer == null) {
       return const SizedBox.shrink();
     }
 
-    DateTime? parseOfferTime(Map<String, dynamic> o) {
-      final raw = o['updatedAt'] ?? o['createdAt'] ?? o['startDate'];
-      if (raw == null) return null;
-      return DateTime.tryParse(raw.toString().trim());
-    }
+    final String kicker = offer.kickerText;
+    final String discountHeadline = offer.headlineText;
+    final String subtitle = offer.subtitleText;
+    final String ctaText = offer.ctaText;
+    final targetCode = LevelHelper.getLevelCode(offer.levelCode);
+    final targetTier = targetCode == 'GENERAL' ? 'L1' : targetCode;
 
-    if (activeOffers.length > 1) {
-      activeOffers.sort((a, b) {
-        final tb = parseOfferTime(b);
-        final ta = parseOfferTime(a);
-        if (tb != null && ta != null) return tb.compareTo(ta);
-        if (tb != null) return 1;
-        if (ta != null) return -1;
-        return 0;
-      });
-    }
+    final String imageUrl = Endpoints.resolveMediaUrl(offer.imageUrl);
+    final bool isDataImage =
+        imageUrl.startsWith('data:image/') && imageUrl.contains('base64,');
 
-    String formatNum(dynamic raw) {
-      if (raw is num) {
-        return raw % 1 == 0 ? raw.toInt().toString() : raw.toString();
-      }
-      final parsed = num.tryParse(raw.toString().trim());
-      if (parsed != null) {
-        return parsed % 1 == 0 ? parsed.toInt().toString() : parsed.toString();
-      }
-      return raw.toString().trim();
-    }
-
-    Widget buildCard(Map<String, dynamic> offer) {
-      final discountRaw = offer['discountValue'] ??
-          offer['discount'] ??
-          offer['discountPercent'] ??
-          offer['discountAmount'] ??
-          offer['off'] ??
-          offer['value'];
-      final discountType =
-          (offer['discountType'] ?? offer['type'] ?? '').toString().toLowerCase();
-      final isFlat = discountType.contains('flat') ||
-          discountType.contains('fixed') ||
-          discountType.contains('amount') ||
-          discountType.contains('inr') ||
-          discountType.contains('rs');
-      final String? formattedDiscount =
-          discountRaw != null && discountRaw.toString().trim().isNotEmpty
-              ? formatNum(discountRaw)
-              : null;
-
-      final String rawTitle = (offer['title'] ??
-              offer['name'] ??
-              offer['offerTitle'] ??
-              offer['heading'] ??
-              '')
-          .toString()
-          .trim();
-      final String rawBannerText = (offer['bannerText'] ?? '').toString().trim();
-      final String rawKicker = (offer['kicker'] ??
-              offer['tag'] ??
-              offer['badge'] ??
-              offer['label'] ??
-              '')
-          .toString()
-          .trim();
-      final String kicker = rawKicker.isNotEmpty
-          ? rawKicker.toUpperCase()
-          : (formattedDiscount != null && rawTitle.isNotEmpty
-              ? rawTitle.toUpperCase()
-              : (rawBannerText.isNotEmpty
-                  ? rawBannerText.toUpperCase()
-                  : 'LIMITED OFFER'));
-      final String discountHeadline = formattedDiscount != null
-          ? (isFlat ? '₹$formattedDiscount OFF' : '$formattedDiscount% OFF')
-          : (rawTitle.isNotEmpty ? rawTitle : 'SPECIAL OFFER');
-
-      final String rawDesc = (offer['description'] ??
-              offer['subtitle'] ??
-              offer['details'] ??
-              offer['message'] ??
-              (rawBannerText.isNotEmpty &&
-                      rawBannerText.toLowerCase() != rawTitle.toLowerCase()
-                  ? rawBannerText
-                  : ''))
-          .toString()
-          .trim();
-      final String couponCode =
-          (offer['couponCode'] ?? offer['code'] ?? offer['promoCode'] ?? '')
-              .toString()
-              .trim();
-      final String subtitle;
-      if (rawDesc.isNotEmpty && couponCode.isNotEmpty) {
-        subtitle = '$rawDesc · Code: $couponCode';
-      } else if (rawDesc.isNotEmpty) {
-        subtitle = rawDesc;
-      } else if (couponCode.isNotEmpty) {
-        subtitle = 'Use code $couponCode at checkout';
-      } else {
-        subtitle = 'On studio courses & memberships';
-      }
-
-      final String ctaText =
-          (offer['ctaText'] ?? offer['buttonText'] ?? 'CLAIM NOW')
-              .toString()
-              .trim()
-              .toUpperCase();
-
-      final targetRaw = (offer['targetLevel'] ??
-              offer['levelCode'] ??
-              offer['level'] ??
-              offer['tier'] ??
-              'L1')
-          .toString()
-          .trim();
-      final targetCode = LevelHelper.getLevelCode(targetRaw);
-      final targetTier = targetCode == 'GENERAL' ? 'L1' : targetCode;
-
-      final dynamic rawImg = offer['imageUrl'] ??
-          offer['bannerUrl'] ??
-          offer['bannerImage'] ??
-          offer['offerImage'] ??
-          offer['image'] ??
-          offer['thumbnail'] ??
-          offer['thumbnailUrl'] ??
-          offer['flyerImage'] ??
-          offer['flyerImageUrl'] ??
-          offer['coverImage'] ??
-          offer['posterUrl'] ??
-          offer['poster'] ??
-          offer['mediaUrl'] ??
-          offer['media'] ??
-          offer['photo'] ??
-          offer['img'];
-      String imageUrl = '';
-      if (rawImg is Map) {
-        imageUrl = (rawImg['url'] ??
-                rawImg['secure_url'] ??
-                rawImg['src'] ??
-                rawImg['path'] ??
-                '')
-            .toString()
-            .trim();
-      } else if (rawImg != null) {
-        imageUrl = rawImg.toString().trim();
-      }
-
-      final bool isDataImage =
-          imageUrl.startsWith('data:image/') && imageUrl.contains('base64,');
-      if (imageUrl.isNotEmpty && !isDataImage) {
-        if ((imageUrl.contains('localhost:5000') ||
-                imageUrl.contains('127.0.0.1:5000')) &&
-            !Endpoints.serverBaseUrl.contains('localhost:5000')) {
-          imageUrl = imageUrl.replaceAll(
-            RegExp(r'https?://(localhost|127\.0\.0\.1):5000'),
-            Endpoints.serverBaseUrl,
-          );
-        } else if (!imageUrl.startsWith('http://') &&
-            !imageUrl.startsWith('https://')) {
-          final base = Endpoints.serverBaseUrl;
-          imageUrl =
-              imageUrl.startsWith('/') ? '$base$imageUrl' : '$base/$imageUrl';
-        }
-      }
-
-      Widget? offerImageWidget;
-      if (isDataImage) {
-        try {
-          final bytes = base64Decode(imageUrl.split('base64,').last);
-          offerImageWidget = Image.memory(
-            bytes,
-            fit: BoxFit.cover,
-            errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-          );
-        } catch (_) {}
-      } else if (imageUrl.isNotEmpty) {
-        offerImageWidget = Image.network(
-          imageUrl,
+    Widget? offerImageWidget;
+    if (isDataImage) {
+      try {
+        final bytes = base64Decode(imageUrl.split('base64,').last);
+        offerImageWidget = Image.memory(
+          bytes,
           fit: BoxFit.cover,
-          loadingBuilder: (context, child, progress) {
-            if (progress == null) return child;
+          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+        );
+      } catch (_) {}
+    } else if (imageUrl.isNotEmpty) {
+      offerImageWidget = Image.network(
+        imageUrl,
+        fit: BoxFit.cover,
+        loadingBuilder: (context, child, progress) {
+          if (progress == null) return child;
             return Container(
               color: const Color(0xFFE7D7C4),
               alignment: Alignment.center,
@@ -1719,16 +1547,18 @@ class _DashboardScreenState extends State<DashboardScreen>
 
       final bool hasImage = offerImageWidget != null;
 
-      return GestureDetector(
-        onTap: () {
-          TierPurchaseDialog.show(
-            context,
-            preselectedTier: targetTier,
-            tiers: liveTiers.cast(),
-          );
-        },
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(20),
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: GestureDetector(
+          onTap: () {
+            TierPurchaseDialog.show(
+              context,
+              preselectedTier: targetTier,
+              tiers: liveTiers.cast(),
+            );
+          },
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(20),
           child: Container(
             constraints: const BoxConstraints(minHeight: 148),
             decoration: BoxDecoration(
@@ -1869,12 +1699,7 @@ class _DashboardScreenState extends State<DashboardScreen>
             ),
           ),
         ),
-      );
-    }
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
-      child: buildCard(activeOffers.first),
+      ),
     );
   }
 
@@ -2485,7 +2310,13 @@ class _DashboardScreenState extends State<DashboardScreen>
     if (weekStatus.isNotEmpty) {
       final byDay = <String, bool>{};
       for (final item in weekStatus) {
-        if (item is Map) {
+        if (item is WeekStatusItem) {
+          final key = item.dayName.trim().toLowerCase();
+          final done = item.status.trim().toLowerCase() == 'completed';
+          if (key.isNotEmpty) {
+            byDay[key.length >= 3 ? key.substring(0, 3) : key] = done;
+          }
+        } else if (item is Map) {
           final key = (item['dayName'] ??
                   item['day'] ??
                   item['label'] ??
@@ -2502,17 +2333,6 @@ class _DashboardScreenState extends State<DashboardScreen>
           if (key.isNotEmpty) {
             byDay[key.length >= 3 ? key.substring(0, 3) : key] = done;
           }
-        } else {
-          try {
-            final dynamic d = item;
-            final key =
-                (d.dayName ?? d.day ?? '').toString().trim().toLowerCase();
-            final status = (d.status ?? '').toString().trim().toLowerCase();
-            final done = status == 'completed';
-            if (key.isNotEmpty) {
-              byDay[key.length >= 3 ? key.substring(0, 3) : key] = done;
-            }
-          } catch (_) {}
         }
       }
       if (byDay.isNotEmpty) {
