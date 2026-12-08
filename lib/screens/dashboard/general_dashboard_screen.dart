@@ -17,6 +17,7 @@ import '../../providers/course_provider.dart';
 import '../../providers/stats_provider.dart';
 import '../classes/classes_screen.dart';
 import '../common/course_purchase_sheet.dart';
+import '../common/dashboard_shared_widgets.dart';
 import '../common/tier_purchase_dialog.dart';
 import '../community/community_screen.dart';
 import '../community/win_status_viewer_screen.dart';
@@ -42,8 +43,6 @@ class GeneralDashboardScreen extends StatefulWidget {
 }
 
 class _GeneralDashboardScreenState extends State<GeneralDashboardScreen> {
-  static const String _siteBaseUrl = 'https://ravishingarthub.com';
-
   late final PageController _heroController;
   Timer? _autoSlideTimer;
   int _currentSlide = 0;
@@ -529,15 +528,7 @@ class _GeneralDashboardScreenState extends State<GeneralDashboardScreen> {
   }
 
   String _resolveImageUrl(String? rawUrl) {
-    final trimmed = rawUrl?.trim() ?? '';
-    if (trimmed.isEmpty) return '';
-    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
-      return trimmed;
-    }
-    if (trimmed.startsWith('/')) {
-      return '$_siteBaseUrl$trimmed';
-    }
-    return '$_siteBaseUrl/$trimmed';
+    return Endpoints.resolveMediaUrl(rawUrl);
   }
 
   dynamic _safeBadgeProp(dynamic badge, String prop) {
@@ -621,10 +612,10 @@ class _GeneralDashboardScreenState extends State<GeneralDashboardScreen> {
     final classProvider = context.watch<ClassProvider>();
     final liveTiers = statsProvider.liveTiers;
 
-    void openUnlock([String tierCode = 'L0']) {
+    void openUnlock([String? tierCode]) {
       TierPurchaseDialog.show(
         context,
-        preselectedTier: tierCode,
+        preselectedTier: tierCode ?? statsProvider.defaultTierCode,
         tiers: liveTiers,
       );
     }
@@ -731,7 +722,7 @@ class _GeneralDashboardScreenState extends State<GeneralDashboardScreen> {
       final resolvedCode = LevelHelper.getLevelCode(rawLvl);
       final targetTier =
           (resolvedCode == 'GENERAL' || rawLvl == 'ALL' || rawLvl.isEmpty)
-              ? 'L0'
+              ? statsProvider.defaultTierCode
               : resolvedCode;
       heroSlides.add((
         title: cls.title,
@@ -749,7 +740,7 @@ class _GeneralDashboardScreenState extends State<GeneralDashboardScreen> {
         subtitle: 'Unlock membership to join live studio sessions & workshops.',
         cta: 'Get Membership',
         imageUrl: '',
-        onTap: () => openUnlock('L0'),
+        onTap: () => openUnlock(),
       ));
     }
 
@@ -1006,113 +997,20 @@ class _GeneralDashboardScreenState extends State<GeneralDashboardScreen> {
             // 2. Community Stories Block (right after Hero Slider)
             _buildCommunityFeedSection(communityProvider, feedItems),
             const SizedBox(height: 18),
-            _buildOfferBannerAfterStories(
-              context,
-              statsProvider.campaignOffers,
-              liveTiers: liveTiers,
+            OfferBannerCard(
+              offer: statsProvider.latestActiveOffer,
+              defaultTier: statsProvider.defaultTierCode,
+              bottomSpacing: 20,
               onClaim: (tier) => openUnlock(tier),
             ),
 
             // 3. Student Leaderboard
             _AnimatedSection(
               index: 2,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.emoji_events_rounded,
-                        color: AppColors.amber,
-                        size: 20,
-                      ),
-                      const SizedBox(width: 8),
-                      const Expanded(
-                        child: Text(
-                          'Student Leaderboard',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontFamily: AppTheme.fontDisplay,
-                            color: AppColors.textPrimary,
-                            fontSize: 17,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                      GestureDetector(
-                        onTap: () => openUnlock('L0'),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4.5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.accentPeach,
-                            borderRadius: BorderRadius.circular(999),
-                            border: Border.all(color: AppColors.badgeBorder),
-                          ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                'Top Artists',
-                                style: TextStyle(
-                                  color: AppColors.primary,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                              SizedBox(width: 3),
-                              Icon(
-                                Icons.arrow_forward_rounded,
-                                size: 12,
-                                color: AppColors.primary,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  GestureDetector(
-                    onTap: () => openUnlock('L0'),
-                    child: Container(
-                      clipBehavior: Clip.antiAlias,
-                      decoration: BoxDecoration(
-                        color: AppColors.cardSurface,
-                        borderRadius: BorderRadius.circular(24),
-                        border: Border.all(
-                          color: AppColors.roseGold.withValues(alpha: 0.55),
-                          width: 1.25,
-                        ),
-                        boxShadow: AppColors.cardShadow,
-                      ),
-                      child: apiLeaderboard.isEmpty
-                          ? const Padding(
-                              padding: EdgeInsets.symmetric(vertical: 22),
-                              child: Center(
-                                child: Text(
-                                  'Pull to refresh.',
-                                  style: TextStyle(
-                                    color: AppColors.textMuted,
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                            )
-                          : Padding(
-                              padding: const EdgeInsets.fromLTRB(12, 16, 12, 14),
-                              child: _buildAttractiveLeaderboardPodium(
-                                apiLeaderboard,
-                                () => openUnlock('L0'),
-                              ),
-                            ),
-                    ),
-                  ),
-                ],
+              child: LeaderboardChartCard(
+                apiLeaderboard: apiLeaderboard,
+                actionLabel: 'Top Artists',
+                onActionTap: () => openUnlock(),
               ),
             ),
             const SizedBox(height: 20),
@@ -1332,227 +1230,40 @@ class _GeneralDashboardScreenState extends State<GeneralDashboardScreen> {
 
   Widget _buildOfferBannerAfterStories(
     BuildContext context,
-    List<dynamic> rawOffers, {
-    required List<LevelTier> liveTiers,
+    CampaignOffer? offer, {
     required void Function(String tier) onClaim,
   }) {
-    final now = DateTime.now();
-    final activeOffers = <Map<String, dynamic>>[];
-
-    for (final item in rawOffers) {
-      if (item is! Map) continue;
-      final map = Map<String, dynamic>.from(item);
-      final isActiveVal = map['isActive'] ?? map['active'];
-      if (isActiveVal == false ||
-          isActiveVal == 'false' ||
-          isActiveVal == 0) {
-        continue;
-      }
-      final status = (map['status'] ?? '').toString().trim().toLowerCase();
-      if (status == 'inactive' ||
-          status == 'expired' ||
-          status == 'disabled' ||
-          status == 'draft' ||
-          status == 'ended' ||
-          status == 'paused') {
-        continue;
-      }
-      final startRaw =
-          map['startDate'] ?? map['startAt'] ?? map['startsAt'] ?? map['validFrom'];
-      if (startRaw != null && startRaw.toString().trim().isNotEmpty) {
-        final parsedStart = DateTime.tryParse(startRaw.toString().trim());
-        if (parsedStart != null && parsedStart.isAfter(now)) continue;
-      }
-      final endRaw =
-          map['endDate'] ?? map['endAt'] ?? map['validUntil'] ?? map['expiresAt'];
-      if (endRaw != null && endRaw.toString().trim().isNotEmpty) {
-        final parsedEnd = DateTime.tryParse(endRaw.toString().trim());
-        if (parsedEnd != null && parsedEnd.isBefore(now)) continue;
-      }
-      activeOffers.add(map);
-    }
-
-    if (activeOffers.isEmpty) {
+    if (offer == null) {
       return const SizedBox.shrink();
     }
 
-    DateTime? parseOfferTime(Map<String, dynamic> o) {
-      final raw = o['updatedAt'] ?? o['createdAt'] ?? o['startDate'];
-      if (raw == null) return null;
-      return DateTime.tryParse(raw.toString().trim());
-    }
+    final String kicker = offer.kickerText;
+    final String discountHeadline = offer.headlineText;
+    final String subtitle = offer.subtitleText;
+    final String ctaText = offer.ctaText;
+    final targetCode = LevelHelper.getLevelCode(offer.levelCode);
+    final targetTier = targetCode == 'GENERAL' ? 'L0' : targetCode;
 
-    if (activeOffers.length > 1) {
-      activeOffers.sort((a, b) {
-        final tb = parseOfferTime(b);
-        final ta = parseOfferTime(a);
-        if (tb != null && ta != null) return tb.compareTo(ta);
-        if (tb != null) return 1;
-        if (ta != null) return -1;
-        return 0;
-      });
-    }
+    final String imageUrl = Endpoints.resolveMediaUrl(offer.imageUrl);
+    final bool isDataImage =
+        imageUrl.startsWith('data:image/') && imageUrl.contains('base64,');
 
-    String formatNum(dynamic raw) {
-      if (raw is num) {
-        return raw % 1 == 0 ? raw.toInt().toString() : raw.toString();
-      }
-      final parsed = num.tryParse(raw.toString().trim());
-      if (parsed != null) {
-        return parsed % 1 == 0 ? parsed.toInt().toString() : parsed.toString();
-      }
-      return raw.toString().trim();
-    }
-
-    Widget buildCard(Map<String, dynamic> offer) {
-      final discountRaw = offer['discountValue'] ??
-          offer['discount'] ??
-          offer['discountPercent'] ??
-          offer['discountAmount'] ??
-          offer['off'] ??
-          offer['value'];
-      final discountType =
-          (offer['discountType'] ?? offer['type'] ?? '').toString().toLowerCase();
-      final isFlat = discountType.contains('flat') ||
-          discountType.contains('fixed') ||
-          discountType.contains('amount') ||
-          discountType.contains('inr') ||
-          discountType.contains('rs');
-      final String? formattedDiscount =
-          discountRaw != null && discountRaw.toString().trim().isNotEmpty
-              ? formatNum(discountRaw)
-              : null;
-
-      final String rawTitle = (offer['title'] ??
-              offer['name'] ??
-              offer['offerTitle'] ??
-              offer['heading'] ??
-              '')
-          .toString()
-          .trim();
-      final String rawBannerText = (offer['bannerText'] ?? '').toString().trim();
-      final String rawKicker = (offer['kicker'] ??
-              offer['tag'] ??
-              offer['badge'] ??
-              offer['label'] ??
-              '')
-          .toString()
-          .trim();
-      final String kicker = rawKicker.isNotEmpty
-          ? rawKicker.toUpperCase()
-          : (formattedDiscount != null && rawTitle.isNotEmpty
-              ? rawTitle.toUpperCase()
-              : (rawBannerText.isNotEmpty
-                  ? rawBannerText.toUpperCase()
-                  : 'LIMITED OFFER'));
-      final String discountHeadline = formattedDiscount != null
-          ? (isFlat ? '₹$formattedDiscount OFF' : '$formattedDiscount% OFF')
-          : (rawTitle.isNotEmpty ? rawTitle : 'SPECIAL OFFER');
-
-      final String rawDesc = (offer['description'] ??
-              offer['subtitle'] ??
-              offer['details'] ??
-              offer['message'] ??
-              (rawBannerText.isNotEmpty &&
-                      rawBannerText.toLowerCase() != rawTitle.toLowerCase()
-                  ? rawBannerText
-                  : ''))
-          .toString()
-          .trim();
-      final String couponCode =
-          (offer['couponCode'] ?? offer['code'] ?? offer['promoCode'] ?? '')
-              .toString()
-              .trim();
-      final String subtitle;
-      if (rawDesc.isNotEmpty && couponCode.isNotEmpty) {
-        subtitle = '$rawDesc · Code: $couponCode';
-      } else if (rawDesc.isNotEmpty) {
-        subtitle = rawDesc;
-      } else if (couponCode.isNotEmpty) {
-        subtitle = 'Use code $couponCode at checkout';
-      } else {
-        subtitle = 'On studio courses & memberships';
-      }
-
-      final String ctaText =
-          (offer['ctaText'] ?? offer['buttonText'] ?? 'CLAIM NOW')
-              .toString()
-              .trim()
-              .toUpperCase();
-
-      final targetRaw = (offer['targetLevel'] ??
-              offer['levelCode'] ??
-              offer['level'] ??
-              offer['tier'] ??
-              'L0')
-          .toString()
-          .trim();
-      final targetCode = LevelHelper.getLevelCode(targetRaw);
-      final targetTier = targetCode == 'GENERAL' ? 'L0' : targetCode;
-
-      final dynamic rawImg = offer['imageUrl'] ??
-          offer['bannerUrl'] ??
-          offer['bannerImage'] ??
-          offer['offerImage'] ??
-          offer['image'] ??
-          offer['thumbnail'] ??
-          offer['thumbnailUrl'] ??
-          offer['flyerImage'] ??
-          offer['flyerImageUrl'] ??
-          offer['coverImage'] ??
-          offer['posterUrl'] ??
-          offer['poster'] ??
-          offer['mediaUrl'] ??
-          offer['media'] ??
-          offer['photo'] ??
-          offer['img'];
-      String imageUrl = '';
-      if (rawImg is Map) {
-        imageUrl = (rawImg['url'] ??
-                rawImg['secure_url'] ??
-                rawImg['src'] ??
-                rawImg['path'] ??
-                '')
-            .toString()
-            .trim();
-      } else if (rawImg != null) {
-        imageUrl = rawImg.toString().trim();
-      }
-
-      final bool isDataImage =
-          imageUrl.startsWith('data:image/') && imageUrl.contains('base64,');
-      if (imageUrl.isNotEmpty && !isDataImage) {
-        if ((imageUrl.contains('localhost:5000') ||
-                imageUrl.contains('127.0.0.1:5000')) &&
-            !Endpoints.serverBaseUrl.contains('localhost:5000')) {
-          imageUrl = imageUrl.replaceAll(
-            RegExp(r'https?://(localhost|127\.0\.0\.1):5000'),
-            Endpoints.serverBaseUrl,
-          );
-        } else if (!imageUrl.startsWith('http://') &&
-            !imageUrl.startsWith('https://')) {
-          final base = Endpoints.serverBaseUrl;
-          imageUrl =
-              imageUrl.startsWith('/') ? '$base$imageUrl' : '$base/$imageUrl';
-        }
-      }
-
-      Widget? offerImageWidget;
-      if (isDataImage) {
-        try {
-          final bytes = base64Decode(imageUrl.split('base64,').last);
-          offerImageWidget = Image.memory(
-            bytes,
-            fit: BoxFit.cover,
-            errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-          );
-        } catch (_) {}
-      } else if (imageUrl.isNotEmpty) {
-        offerImageWidget = Image.network(
-          imageUrl,
+    Widget? offerImageWidget;
+    if (isDataImage) {
+      try {
+        final bytes = base64Decode(imageUrl.split('base64,').last);
+        offerImageWidget = Image.memory(
+          bytes,
           fit: BoxFit.cover,
-          loadingBuilder: (context, child, progress) {
-            if (progress == null) return child;
+          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+        );
+      } catch (_) {}
+    } else if (imageUrl.isNotEmpty) {
+      offerImageWidget = Image.network(
+        imageUrl,
+        fit: BoxFit.cover,
+        loadingBuilder: (context, child, progress) {
+          if (progress == null) return child;
             return Container(
               color: const Color(0xFFE7D7C4),
               alignment: Alignment.center,
@@ -1583,10 +1294,12 @@ class _GeneralDashboardScreenState extends State<GeneralDashboardScreen> {
 
       final bool hasImage = offerImageWidget != null;
 
-      return GestureDetector(
-        onTap: () => onClaim(targetTier),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(20),
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 20),
+        child: GestureDetector(
+          onTap: () => onClaim(targetTier),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(20),
           child: Container(
             constraints: const BoxConstraints(minHeight: 148),
             decoration: BoxDecoration(
@@ -1727,12 +1440,7 @@ class _GeneralDashboardScreenState extends State<GeneralDashboardScreen> {
             ),
           ),
         ),
-      );
-    }
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 20),
-      child: buildCard(activeOffers.first),
+      ),
     );
   }
 
