@@ -145,6 +145,7 @@ class _ProfileScreenState extends State<ProfileScreen>
     String selectedAvatar = (user?.avatarUrl ?? '').trim();
     bool isSaving = false;
     bool obscurePassword = true;
+    bool hasSubmitted = false;
 
     showModalBottomSheet(
       context: context,
@@ -458,8 +459,9 @@ class _ProfileScreenState extends State<ProfileScreen>
                             // Personal Details Group Card
                             Form(
                               key: formKey,
-                              autovalidateMode:
-                                  AutovalidateMode.onUserInteraction,
+                              autovalidateMode: hasSubmitted
+                                  ? AutovalidateMode.onUserInteraction
+                                  : AutovalidateMode.disabled,
                               child: Container(
                                 padding: const EdgeInsets.all(14),
                                 decoration: BoxDecoration(
@@ -722,6 +724,10 @@ class _ProfileScreenState extends State<ProfileScreen>
                             onPressed: isSaving
                                 ? null
                                 : () async {
+                                    FocusScope.of(ctx).unfocus();
+                                    if (!hasSubmitted) {
+                                      setModalState(() => hasSubmitted = true);
+                                    }
                                     if (!(formKey.currentState?.validate() ??
                                         false)) {
                                       return;

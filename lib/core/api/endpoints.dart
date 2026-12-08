@@ -77,4 +77,37 @@ class Endpoints {
 
   // Upload
   static String get uploadVideo => '$_baseUrl/upload/video';
+
+  /// Normalizes any backend media reference (Map, relative path, localhost URL,
+  /// or data:image base64 URI) into a renderable string using the active host.
+  static String resolveMediaUrl(dynamic rawValue) {
+    if (rawValue == null) return '';
+    String url;
+    if (rawValue is Map) {
+      url = (rawValue['url'] ??
+              rawValue['secure_url'] ??
+              rawValue['src'] ??
+              rawValue['path'] ??
+              '')
+          .toString()
+          .trim();
+    } else {
+      url = rawValue.toString().trim();
+    }
+    if (url.isEmpty || url.toLowerCase() == 'null') return '';
+    if (url.startsWith('data:image/')) return url;
+
+    final base = serverBaseUrl;
+    if ((url.contains('localhost:5000') || url.contains('127.0.0.1:5000')) &&
+        !base.contains('localhost:5000')) {
+      return url.replaceAll(
+        RegExp(r'https?://(localhost|127\.0\.0\.1):5000'),
+        base,
+      );
+    }
+    if (url.startsWith('http://') || url.startsWith('https://')) {
+      return url;
+    }
+    return url.startsWith('/') ? '$base$url' : '$base/$url';
+  }
 }

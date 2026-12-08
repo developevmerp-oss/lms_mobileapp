@@ -22,6 +22,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
+  bool _hasSubmitted = false;
 
   @override
   void dispose() {
@@ -34,6 +35,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   Future<void> _handleRegister() async {
+    FocusScope.of(context).unfocus();
+    if (!_hasSubmitted) {
+      setState(() => _hasSubmitted = true);
+    }
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
     final authProvider = context.read<AuthProvider>();
@@ -49,10 +54,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
       if (Navigator.canPop(context)) {
         Navigator.pop(context);
       }
-    } else if (authProvider.errorMessage != null) {
+    } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(authProvider.errorMessage!),
+          content: Text(
+            authProvider.errorMessage ??
+                'Registration failed. Please check your details.',
+          ),
           backgroundColor: AppColors.error,
           behavior: SnackBarBehavior.floating,
         ),
@@ -70,6 +78,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
     TextInputAction textInputAction = TextInputAction.next,
     bool obscureText = false,
     Widget? suffixIcon,
+    ValueChanged<String>? onChanged,
+    ValueChanged<String>? onFieldSubmitted,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -89,6 +99,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
           keyboardType: keyboardType,
           textInputAction: textInputAction,
           obscureText: obscureText,
+          onChanged: onChanged,
+          onFieldSubmitted: onFieldSubmitted,
           cursorColor: AppColors.primary,
           style: const TextStyle(
             color: AppColors.textPrimary,
@@ -235,7 +247,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
               padding: const EdgeInsets.fromLTRB(22, 34, 22, 28),
               child: Form(
                 key: _formKey,
-                autovalidateMode: AutovalidateMode.onUserInteraction,
+                autovalidateMode: _hasSubmitted
+                    ? AutovalidateMode.onUserInteraction
+                    : AutovalidateMode.disabled,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -244,10 +258,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       controller: _nameController,
                       hintText: 'Your full name',
                       icon: Icons.person_outline_rounded,
-                      validator: (v) => FormValidators.requiredField(
-                        v,
-                        fieldName: 'Full name',
-                      ),
+                      validator: (v) {
+                        final req = FormValidators.requiredField(
+                          v,
+                          fieldName: 'Full name',
+                        );
+                        if (req != null) return req;
+                        if ((v?.trim().length ?? 0) < 2) {
+                          return 'Full name must be at least 2 characters';
+                        }
+                        return null;
+                      },
                     ),
                     const SizedBox(height: 14),
                     _buildInputField(
@@ -275,6 +296,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       icon: Icons.lock_outline_rounded,
                       obscureText: _obscurePassword,
                       validator: (v) => FormValidators.password(v, minLength: 6),
+                      onChanged: (_) {
+                        if (_hasSubmitted) {
+                          _formKey.currentState?.validate();
+                        }
+                      },
                       suffixIcon: IconButton(
                         onPressed: () {
                           setState(() => _obscurePassword = !_obscurePassword);
@@ -300,6 +326,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         v,
                         _passwordController.text,
                       ),
+                      onFieldSubmitted: (_) {
+                        if (!auth.isLoading) {
+                          _handleRegister();
+                        }
+                      },
                       suffixIcon: IconButton(
                         onPressed: () {
                           setState(() => _obscureConfirmPassword =

@@ -273,3 +273,215 @@ class StudentStats {
     );
   }
 }
+
+class CampaignOffer {
+  final String id;
+  final String title;
+  final String bannerText;
+  final String description;
+  final String kicker;
+  final String levelCode;
+  final String discountType;
+  final num? discountValue;
+  final String couponCode;
+  final String ctaText;
+  final String imageUrl;
+  final bool isActive;
+  final String status;
+  final DateTime? startDate;
+  final DateTime? endDate;
+  final DateTime? updatedAt;
+  final DateTime? createdAt;
+
+  const CampaignOffer({
+    required this.id,
+    required this.title,
+    this.bannerText = '',
+    this.description = '',
+    this.kicker = '',
+    this.levelCode = 'L0',
+    this.discountType = 'percentage',
+    this.discountValue,
+    this.couponCode = '',
+    this.ctaText = 'CLAIM NOW',
+    this.imageUrl = '',
+    this.isActive = true,
+    this.status = '',
+    this.startDate,
+    this.endDate,
+    this.updatedAt,
+    this.createdAt,
+  });
+
+  factory CampaignOffer.fromJson(Map<String, dynamic> json) {
+    final rawVal = json['discountValue'] ??
+        json['discount'] ??
+        json['discountPercent'] ??
+        json['discountAmount'] ??
+        json['off'] ??
+        json['value'];
+    final num? parsedDiscount = rawVal is num
+        ? rawVal
+        : num.tryParse(rawVal?.toString().trim() ?? '');
+
+    final activeRaw = json['isActive'] ?? json['active'];
+    final bool active = activeRaw != false &&
+        activeRaw != 'false' &&
+        activeRaw != 0;
+
+    DateTime? parseDt(dynamic raw) {
+      if (raw == null) return null;
+      final s = raw.toString().trim();
+      return s.isEmpty ? null : DateTime.tryParse(s);
+    }
+
+    final rawImg = json['imageUrl'] ??
+        json['bannerUrl'] ??
+        json['bannerImage'] ??
+        json['offerImage'] ??
+        json['image'] ??
+        json['thumbnail'] ??
+        json['thumbnailUrl'] ??
+        json['flyerImage'] ??
+        json['flyerImageUrl'] ??
+        json['coverImage'] ??
+        json['posterUrl'] ??
+        json['poster'] ??
+        json['mediaUrl'] ??
+        json['media'] ??
+        json['photo'] ??
+        json['img'];
+    String img = '';
+    if (rawImg is Map) {
+      img = (rawImg['url'] ??
+              rawImg['secure_url'] ??
+              rawImg['src'] ??
+              rawImg['path'] ??
+              '')
+          .toString()
+          .trim();
+    } else if (rawImg != null) {
+      img = rawImg.toString().trim();
+    }
+
+    return CampaignOffer(
+      id: json['id']?.toString() ?? '',
+      title: (json['title'] ??
+              json['name'] ??
+              json['offerTitle'] ??
+              json['heading'] ??
+              '')
+          .toString()
+          .trim(),
+      bannerText: (json['bannerText'] ?? '').toString().trim(),
+      description: (json['description'] ??
+              json['subtitle'] ??
+              json['details'] ??
+              json['message'] ??
+              '')
+          .toString()
+          .trim(),
+      kicker: (json['kicker'] ??
+              json['tag'] ??
+              json['badge'] ??
+              json['label'] ??
+              '')
+          .toString()
+          .trim(),
+      levelCode: (json['targetLevel'] ??
+              json['levelCode'] ??
+              json['level'] ??
+              json['tier'] ??
+              'L0')
+          .toString()
+          .trim(),
+      discountType:
+          (json['discountType'] ?? json['type'] ?? 'percentage')
+              .toString()
+              .trim()
+              .toLowerCase(),
+      discountValue: parsedDiscount,
+      couponCode:
+          (json['couponCode'] ?? json['code'] ?? json['promoCode'] ?? '')
+              .toString()
+              .trim(),
+      ctaText: (json['ctaText'] ?? json['buttonText'] ?? 'CLAIM NOW')
+          .toString()
+          .trim()
+          .toUpperCase(),
+      imageUrl: img,
+      isActive: active,
+      status: (json['status'] ?? '').toString().trim().toLowerCase(),
+      startDate: parseDt(
+          json['startDate'] ?? json['startAt'] ?? json['startsAt'] ?? json['validFrom']),
+      endDate: parseDt(
+          json['endDate'] ?? json['endAt'] ?? json['validUntil'] ?? json['expiresAt']),
+      updatedAt: parseDt(json['updatedAt']),
+      createdAt: parseDt(json['createdAt']),
+    );
+  }
+
+  bool isCurrentlyActive([DateTime? reference]) {
+    if (!isActive) return false;
+    if (status == 'inactive' ||
+        status == 'expired' ||
+        status == 'disabled' ||
+        status == 'draft' ||
+        status == 'ended' ||
+        status == 'paused') {
+      return false;
+    }
+    final now = reference ?? DateTime.now();
+    if (startDate != null && startDate!.isAfter(now)) return false;
+    if (endDate != null && endDate!.isBefore(now)) return false;
+    return true;
+  }
+
+  DateTime? get sortTimestamp => updatedAt ?? createdAt ?? startDate;
+
+  String get formattedDiscountNumber {
+    final val = discountValue;
+    if (val == null) return '';
+    return val % 1 == 0 ? val.toInt().toString() : val.toString();
+  }
+
+  bool get isFlatDiscount =>
+      discountType.contains('flat') ||
+      discountType.contains('fixed') ||
+      discountType.contains('amount') ||
+      discountType.contains('inr') ||
+      discountType.contains('rs');
+
+  String get kickerText {
+    if (kicker.isNotEmpty) return kicker.toUpperCase();
+    if (formattedDiscountNumber.isNotEmpty && title.isNotEmpty) {
+      return title.toUpperCase();
+    }
+    if (bannerText.isNotEmpty) return bannerText.toUpperCase();
+    return 'LIMITED OFFER';
+  }
+
+  String get headlineText {
+    if (formattedDiscountNumber.isNotEmpty) {
+      return isFlatDiscount
+          ? '₹$formattedDiscountNumber OFF'
+          : '$formattedDiscountNumber% OFF';
+    }
+    return title.isNotEmpty ? title : 'SPECIAL OFFER';
+  }
+
+  String get subtitleText {
+    final baseDesc = description.isNotEmpty
+        ? description
+        : (bannerText.isNotEmpty &&
+                bannerText.toLowerCase() != title.toLowerCase()
+            ? bannerText
+            : '');
+    if (baseDesc.isNotEmpty && couponCode.isNotEmpty) {
+      return '$baseDesc · Code: $couponCode';
+    }
+    if (baseDesc.isNotEmpty) return baseDesc;
+    if (couponCode.isNotEmpty) return 'Use code $couponCode at checkout';
+    return 'On studio courses & memberships';
+  }
+}

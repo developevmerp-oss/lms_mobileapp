@@ -50,7 +50,7 @@ class FormValidators {
   static String? optionalPassword(String? value, {int minLength = 6}) {
     final raw = value ?? '';
     if (raw.isEmpty) return null;
-    if (raw.length < minLength) {
+    if (raw.trim().length < minLength) {
       return 'Password must be at least $minLength characters';
     }
     return null;
@@ -66,6 +66,9 @@ class FormValidators {
   static String? optionalPhone(String? value) {
     final trimmed = value?.trim() ?? '';
     if (trimmed.isEmpty) return null;
+    if (RegExp(r'[^0-9+\-\s()]').hasMatch(trimmed)) {
+      return 'Enter a valid phone number';
+    }
     final digits = trimmed.replaceAll(RegExp(r'\D'), '');
     if (digits.length < 10 || digits.length > 15) {
       return 'Enter a valid 10–15 digit phone number';

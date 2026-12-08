@@ -36,7 +36,7 @@ class CommunityWin {
 
   String? get normalizedImageUrl {
     if (image == null || image!.isEmpty) return null;
-    final img = image!.trim();
+    final img = image!.trim().replaceAll('\\', '/');
     if (img.startsWith('data:image/')) return img;
     final serverBase = Endpoints.serverBaseUrl;
     if (img.startsWith('http://localhost:5000') || img.startsWith('https://localhost:5000')) {
@@ -47,6 +47,9 @@ class CommunityWin {
     }
     if (img.startsWith('/')) {
       return '$serverBase$img';
+    }
+    if (!img.startsWith('http://') && !img.startsWith('https://')) {
+      return '$serverBase/$img';
     }
     return img;
   }

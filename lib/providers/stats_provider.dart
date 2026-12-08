@@ -22,6 +22,39 @@ class StatsProvider with ChangeNotifier {
   List<InstallmentPlan> get installmentPlans => _installmentPlans;
   List<LevelTier> get liveTiers => _liveTiers;
   List<dynamic> get campaignOffers => _campaignOffers;
+  List<CampaignOffer> get activeOffers {
+    final now = DateTime.now();
+    final list = _campaignOffers
+        .whereType<Map>()
+        .map((m) => CampaignOffer.fromJson(Map<String, dynamic>.from(m)))
+        .where((o) => o.isCurrentlyActive(now))
+        .toList();
+    if (list.length > 1) {
+      list.sort((a, b) {
+        final tb = b.sortTimestamp;
+        final ta = a.sortTimestamp;
+        if (tb != null && ta != null) return tb.compareTo(ta);
+        if (tb != null) return 1;
+        if (ta != null) return -1;
+        return 0;
+      });
+    }
+    return list;
+  }
+
+  CampaignOffer? get latestActiveOffer {
+    final list = activeOffers;
+    return list.isNotEmpty ? list.first : null;
+  }
+
+  String get defaultTierCode {
+    final published = _liveTiers.where((t) => t.isPublished).toList()
+      ..sort((a, b) => a.order.compareTo(b.order));
+    if (published.isNotEmpty && published.first.code.isNotEmpty) {
+      return published.first.code;
+    }
+    return 'L0';
+  }
   List<dynamic> get leaderboardPreview => _leaderboardPreview;
   List<dynamic> get allBadges => _allBadges;
   int get earnedCertificatesCount => _earnedCertificatesCount;
@@ -160,6 +193,11 @@ class StatsProvider with ChangeNotifier {
             if (_stats!.weekStatus.any(
                 (w) => w.isToday && w.status.toLowerCase() == 'completed')) {
               await _lockTodayRoutine();
+            } else if (_isTodayRoutineLocked) {
+              _stats = _copyStatsWith(
+                _stats!,
+                weekStatus: _markTodayCompletedInWeekStatus(_stats!.weekStatus),
+              );
             }
           } else {
             _errorMessage =
@@ -211,6 +249,46 @@ class StatsProvider with ChangeNotifier {
     } catch (_) {}
   }
 
+  List<dynamic>? _extractOfferList(dynamic offersData) {
+    if (offersData is List) return offersData;
+    if (offersData is Map) {
+      final direct = offersData['offers'] ??
+          offersData['activeOffers'] ??
+          offersData['items'] ??
+          offersData['results'] ??
+          offersData['data'];
+      if (direct is List) return direct;
+      if (direct is Map) {
+        final nested = direct['offers'] ??
+            direct['activeOffers'] ??
+            direct['items'] ??
+            direct['results'] ??
+            direct['list'];
+        if (nested is List) return nested;
+      }
+    }
+    return null;
+  }
+
+  Future<void> fetchOffers() async {
+    try {
+      final res = await ApiClient.get(Endpoints.offers);
+      if (res.statusCode == 200) {
+        final data = jsonDecode(res.body);
+        final list = _extractOfferList(data);
+        if (list != null) {
+          _campaignOffers = list;
+          debugPrint('[StatsProvider] Loaded ${list.length} offers from ${Endpoints.offers}');
+          notifyListeners();
+        }
+      } else {
+        debugPrint('[StatsProvider] fetchOffers failed: ${res.statusCode}');
+      }
+    } catch (e) {
+      debugPrint('[StatsProvider] fetchOffers error: $e');
+    }
+  }
+
   Future<void> fetchLevelsAndOffers() async {
     Future<dynamic> safeGetJson(String url) async {
       try {
@@ -249,12 +327,8 @@ class StatsProvider with ChangeNotifier {
     }
 
     if (offersData != null) {
-      final list = offersData is List
-          ? offersData
-          : (offersData is Map
-              ? (offersData['offers'] ?? offersData['data'])
-              : null);
-      if (list is List) {
+      final list = _extractOfferList(offersData);
+      if (list != null) {
         _campaignOffers = list;
       }
     }
@@ -389,6 +463,74 @@ class StatsProvider with ChangeNotifier {
     return await _syncRoutineWithBackend(_todayCompletedHabits);
   }
 
+  List<WeekStatusItem> _markTodayCompletedInWeekStatus(
+      List<WeekStatusItem> current) {
+    const weekdayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    final todayName = weekdayNames[DateTime.now().weekday - 1];
+    if (current.isEmpty) {
+      return [
+        WeekStatusItem(
+          dayName: todayName,
+          status: 'completed',
+          isToday: true,
+        ),
+      ];
+    }
+    var updatedToday = false;
+    final next = current.map((w) {
+      if (w.isToday ||
+          w.dayName.trim().toLowerCase().startsWith(todayName.toLowerCase())) {
+        updatedToday = true;
+        return WeekStatusItem(
+          dayName: w.dayName.isNotEmpty ? w.dayName : todayName,
+          status: 'completed',
+          isToday: true,
+        );
+      }
+      return w;
+    }).toList();
+    if (!updatedToday) {
+      next.add(WeekStatusItem(
+        dayName: todayName,
+        status: 'completed',
+        isToday: true,
+      ));
+    }
+    return next;
+  }
+
+  StudentStats _copyStatsWith(
+    StudentStats base, {
+    int? points,
+    int? streak,
+    List<WeekStatusItem>? weekStatus,
+  }) {
+    final pts = points ?? base.points;
+    return StudentStats(
+      points: pts,
+      xpPoints: pts,
+      streak: streak ?? base.streak,
+      membershipLevel: base.membershipLevel,
+      rank: base.rank,
+      membershipExpiresAt: base.membershipExpiresAt,
+      isExpired: base.isExpired,
+      daysRemaining: base.daysRemaining,
+      currentTier: base.currentTier,
+      levelTiers: base.levelTiers,
+      weekStatus: weekStatus ?? base.weekStatus,
+      skills: base.skills,
+      badges: base.badges,
+      portfolios: base.portfolios,
+      milestones: base.milestones,
+      salesRecords: base.salesRecords,
+      courses: base.courses,
+      allCourses: base.allCourses,
+      notifications: base.notifications,
+      communityWins: base.communityWins,
+      nextGoal: base.nextGoal,
+    );
+  }
+
   Future<String?> _syncRoutineWithBackend(List<String> habits) async {
     try {
       final now = DateTime.now();
@@ -409,85 +551,64 @@ class StatsProvider with ChangeNotifier {
         // Set proper response data directly into _stats if available
         var updatedStatsFromResponse = false;
         if (data is Map<String, dynamic>) {
-          if (data['stats'] is Map<String, dynamic>) {
-            _stats = StudentStats.fromJson(data['stats']);
-            updatedStatsFromResponse = true;
-          } else if (data['data'] is Map<String, dynamic> &&
-              data['data']['stats'] is Map<String, dynamic>) {
-            _stats = StudentStats.fromJson(data['data']['stats']);
-            updatedStatsFromResponse = true;
-          } else if (data['data'] is Map<String, dynamic>) {
-            _stats = StudentStats.fromJson(data['data']);
+          final Map<String, dynamic>? statsPayload =
+              data['stats'] is Map<String, dynamic>
+                  ? data['stats'] as Map<String, dynamic>
+                  : (data['data'] is Map<String, dynamic> &&
+                          data['data']['stats'] is Map<String, dynamic>
+                      ? data['data']['stats'] as Map<String, dynamic>
+                      : (data['data'] is Map<String, dynamic> &&
+                              ((data['data'] as Map)
+                                      .containsKey('membershipLevel') ||
+                                  (data['data'] as Map).containsKey('weekStatus'))
+                          ? data['data'] as Map<String, dynamic>
+                          : null));
+
+          if (statsPayload != null) {
+            final parsed = StudentStats.fromJson(statsPayload);
+            _stats = _copyStatsWith(
+              parsed,
+              weekStatus: _markTodayCompletedInWeekStatus(parsed.weekStatus),
+            );
             updatedStatsFromResponse = true;
           } else {
-            // Update individual fields if returned
-            final newPoints = data['points'] ?? data['newPoints'] ?? data['totalPoints'];
-            final newStreak = data['streak'] ?? data['newStreak'];
-            if ((newPoints != null || newStreak != null) && _stats != null) {
+            final src = data['data'] is Map<String, dynamic>
+                ? data['data'] as Map<String, dynamic>
+                : data;
+            final newPoints =
+                src['points'] ?? src['xpPoints'] ?? src['newPoints'] ?? src['totalPoints'];
+            final newStreak = src['streak'] ?? src['newStreak'];
+            if (_stats != null && (newPoints != null || newStreak != null)) {
               final pts = newPoints is int
                   ? newPoints
-                  : (int.tryParse(newPoints?.toString() ?? '') ?? _stats!.points);
+                  : (int.tryParse(newPoints?.toString() ?? '') ??
+                      _stats!.points);
               final stk = newStreak is int
                   ? newStreak
-                  : (int.tryParse(newStreak?.toString() ?? '') ?? _stats!.streak);
-              _stats = StudentStats(
+                  : (int.tryParse(newStreak?.toString() ?? '') ??
+                      _stats!.streak);
+              _stats = _copyStatsWith(
+                _stats!,
                 points: pts,
-                xpPoints: pts,
                 streak: stk,
-                membershipLevel: _stats!.membershipLevel,
-                rank: _stats!.rank,
-                membershipExpiresAt: _stats!.membershipExpiresAt,
-                isExpired: _stats!.isExpired,
-                daysRemaining: _stats!.daysRemaining,
-                currentTier: _stats!.currentTier,
-                levelTiers: _stats!.levelTiers,
-                weekStatus: _stats!.weekStatus,
-                skills: _stats!.skills,
-                badges: _stats!.badges,
-                portfolios: _stats!.portfolios,
-                milestones: _stats!.milestones,
-                salesRecords: _stats!.salesRecords,
-                courses: _stats!.courses,
-                allCourses: _stats!.allCourses,
-                notifications: _stats!.notifications,
-                communityWins: _stats!.communityWins,
-                nextGoal: _stats!.nextGoal,
+                weekStatus: _markTodayCompletedInWeekStatus(_stats!.weekStatus),
               );
               updatedStatsFromResponse = true;
             }
           }
         }
 
-        if (!updatedStatsFromResponse && _stats != null && !_isTodayRoutineLocked) {
+        if (!updatedStatsFromResponse &&
+            _stats != null &&
+            !_isTodayRoutineLocked) {
           final alreadyCompletedToday = _stats!.weekStatus
               .any((w) => w.isToday && w.status.toLowerCase() == 'completed');
-          if (!alreadyCompletedToday) {
-            final nextPoints = _stats!.points + 10;
-            final nextStreak = _stats!.streak + 1;
-            _stats = StudentStats(
-              points: nextPoints,
-              xpPoints: nextPoints,
-              streak: nextStreak,
-              membershipLevel: _stats!.membershipLevel,
-              rank: _stats!.rank,
-              membershipExpiresAt: _stats!.membershipExpiresAt,
-              isExpired: _stats!.isExpired,
-              daysRemaining: _stats!.daysRemaining,
-              currentTier: _stats!.currentTier,
-              levelTiers: _stats!.levelTiers,
-              weekStatus: _stats!.weekStatus,
-              skills: _stats!.skills,
-              badges: _stats!.badges,
-              portfolios: _stats!.portfolios,
-              milestones: _stats!.milestones,
-              salesRecords: _stats!.salesRecords,
-              courses: _stats!.courses,
-              allCourses: _stats!.allCourses,
-              notifications: _stats!.notifications,
-              communityWins: _stats!.communityWins,
-              nextGoal: _stats!.nextGoal,
-            );
-          }
+          _stats = _copyStatsWith(
+            _stats!,
+            points: alreadyCompletedToday ? _stats!.points : _stats!.points + 10,
+            streak: alreadyCompletedToday ? _stats!.streak : _stats!.streak + 1,
+            weekStatus: _markTodayCompletedInWeekStatus(_stats!.weekStatus),
+          );
         }
         await _lockTodayRoutine();
         notifyListeners();
