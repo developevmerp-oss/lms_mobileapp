@@ -12,6 +12,7 @@ import '../../models/community_win_model.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/community_provider.dart';
 import '../../providers/stats_provider.dart';
+import '../common/app_shimmer.dart';
 import '../common/tier_purchase_dialog.dart';
 import '../main_navigation_screen.dart';
 import 'win_status_viewer_screen.dart';
@@ -608,11 +609,11 @@ class _CommunityScreenState extends State<CommunityScreen> {
             ],
 
             if (community.isLoading && community.wins.isEmpty)
-              const Center(
-                child: Padding(
-                  padding: EdgeInsets.all(44),
-                  child: CircularProgressIndicator(color: AppColors.primary),
-                ),
+              const ShimmerListSkeleton(
+                itemCount: 3,
+                padding: EdgeInsets.zero,
+                shrinkWrap: true,
+                physics: NeverScrollableScrollPhysics(),
               )
             else if (community.wins.isEmpty)
               _StaggeredEntrance(

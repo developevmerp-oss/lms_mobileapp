@@ -97,10 +97,10 @@ class AccessLockDialog extends StatelessWidget {
       elevation: 0,
       insetPadding: EdgeInsets.symmetric(
         horizontal: Responsive.horizontalPadding(context),
-        vertical: 24,
+        vertical: 20,
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: Responsive.maxDialogWidth),
+        constraints: Responsive.dialogConstraints(context),
         child: Container(
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(

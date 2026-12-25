@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../../core/api/api_client.dart';
 import '../../core/api/endpoints.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/responsive.dart';
 import '../../models/leaderboard_model.dart';
+import '../common/app_shimmer.dart';
 
 class _LeaderboardRow {
   final String id;
@@ -249,12 +251,10 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
         color: AppTheme.primaryOrange,
         backgroundColor: Colors.white,
         child: _isLoading
-            ? const Center(
-          child: CircularProgressIndicator(color: AppTheme.primaryOrange),
-        )
+            ? const ShimmerListSkeleton(showSquareThumb: false)
             : ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+          padding: Responsive.pagePadding(context),
           children: [
             // Hall of Fame Banner
             Container(
@@ -634,10 +634,9 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                 end: Alignment.bottomCenter,
               ),
               borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
-              border: Border(
-                top: BorderSide(color: color.withOpacity(0.5), width: 1.5),
-                left: BorderSide(color: color.withOpacity(0.35)),
-                right: BorderSide(color: color.withOpacity(0.35)),
+              border: Border.all(
+                color: color.withValues(alpha: 0.42),
+                width: 1.2,
               ),
             ),
             child: Center(

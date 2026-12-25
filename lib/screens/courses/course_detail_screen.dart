@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/responsive.dart';
 import '../../models/course_model.dart';
 import '../../providers/course_provider.dart';
 
@@ -173,7 +174,12 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
           children: [
             // Active Video & Artwork Banner
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
+              padding: EdgeInsets.fromLTRB(
+                Responsive.horizontalPadding(context),
+                6,
+                Responsive.horizontalPadding(context),
+                4,
+              ),
               child: _StaggeredEntrance(
                 index: 0,
                 child: AnimatedSwitcher(
@@ -182,7 +188,13 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
                     key: ValueKey<String>(
                       '${_activeChapter?.id ?? 'empty'}_$bannerImageUrl',
                     ),
-                    height: 208,
+                    height: Responsive.value(
+                      context,
+                      small: 172.0,
+                      regular: 196.0,
+                      large: 214.0,
+                      tablet: 240.0,
+                    ),
                     width: double.infinity,
                     decoration: BoxDecoration(
                       gradient: const LinearGradient(
@@ -362,7 +374,7 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
                 onRefresh: _syncCourseFromApi,
                 color: AppColors.primary,
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+                  padding: Responsive.pagePadding(context, top: 12),
                   children: [
                     _StaggeredEntrance(
                       index: 1,

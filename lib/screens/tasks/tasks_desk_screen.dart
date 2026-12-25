@@ -1,8 +1,10 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/responsive.dart';
 import '../../models/assignment_model.dart';
 import '../../providers/task_provider.dart';
+import '../common/app_shimmer.dart';
 import 'submit_artwork_screen.dart';
 
 class TasksDeskScreen extends StatefulWidget {
@@ -77,7 +79,7 @@ class _TasksDeskScreenState extends State<TasksDeskScreen> {
       body: RefreshIndicator(
         onRefresh: () => taskProvider.fetchAssignments(),
         child: taskProvider.isLoading
-            ? const Center(child: CircularProgressIndicator())
+            ? const ShimmerListSkeleton(showSquareThumb: false)
             : assignments.isEmpty
             ? ListView(
           children: const [
@@ -106,7 +108,7 @@ class _TasksDeskScreenState extends State<TasksDeskScreen> {
           ],
         )
             : ListView.builder(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+          padding: Responsive.pagePadding(context, top: 8),
           itemCount: filtered.length + 2,
           itemBuilder: (context, index) {
             if (index == 0) {

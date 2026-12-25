@@ -53,6 +53,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   late final _NestedRouteObserver _nestedObserver;
   late int _selectedIndex;
   bool _hasNestedRoute = false;
+  bool _isDrawerOpen = false;
   bool _isBottomBarVisible = true;
   int _bottomBarHideCount = 0;
   double _lastScrollPixels = 0.0;
@@ -233,16 +234,33 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     final userEmail = user?.email ?? '';
     final avatarUrl = user?.avatarUrl ?? '';
 
+    final canSystemPop = !_hasNestedRoute && !_isDrawerOpen && _selectedIndex == 0;
+
     return PopScope(
-      canPop: !_hasNestedRoute,
+      canPop: canSystemPop,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && _hasNestedRoute) {
+        if (didPop) return;
+        if (_isDrawerOpen) {
+          _closeDrawer();
+          return;
+        }
+        if (_hasNestedRoute) {
           _nestedNavKey.currentState?.maybePop();
+          return;
+        }
+        if (_selectedIndex != 0) {
+          _onBottomNavTapped(0);
         }
       },
       child: Scaffold(
         key: _scaffoldKey,
         backgroundColor: AppColors.bgNav,
+        drawerEnableOpenDragGesture: !_hasNestedRoute,
+        onDrawerChanged: (isOpened) {
+          if (_isDrawerOpen != isOpened && mounted) {
+            setState(() => _isDrawerOpen = isOpened);
+          }
+        },
 
         // =====================================
         // CENTERED BRAND APP BAR (IMAGE STYLE)
@@ -255,22 +273,30 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           surfaceTintColor: Colors.transparent,
           elevation: 0,
           scrolledUnderElevation: 0,
-          toolbarHeight: 76,
+          toolbarHeight: Responsive.value(
+            context,
+            small: 62.0,
+            regular: 68.0,
+            large: 74.0,
+            tablet: 78.0,
+          ),
           centerTitle: true,
           automaticallyImplyLeading: false,
-          leadingWidth: 56,
+          leadingWidth: Responsive.isSmallPhone(context) ? 48 : 56,
           leading: Padding(
-            padding: const EdgeInsets.only(left: 10),
+            padding: EdgeInsets.only(
+              left: Responsive.isSmallPhone(context) ? 6 : 10,
+            ),
             child: IconButton(
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(
-                minWidth: 40,
-                minHeight: 40,
+                minWidth: 44,
+                minHeight: 44,
               ),
-              icon: const Icon(
+              icon: Icon(
                 Icons.menu_rounded,
                 color: AppColors.textPrimary,
-                size: 26,
+                size: Responsive.isSmallPhone(context) ? 24 : 26,
               ),
               onPressed: () {
                 _scaffoldKey.currentState?.openDrawer();
@@ -279,14 +305,20 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           ),
           title: Image.asset(
             'assets/images/logo/ravishing_art_logo.png',
-            height: 54,
+            height: Responsive.value(
+              context,
+              small: 42.0,
+              regular: 48.0,
+              large: 52.0,
+              tablet: 56.0,
+            ),
             fit: BoxFit.contain,
             errorBuilder: (_, __, ___) {
-              return const Text(
+              return Text(
                 'Ravishing Art',
                 style: TextStyle(
                   color: AppColors.textPrimary,
-                  fontSize: 18,
+                  fontSize: Responsive.sp(context, 18),
                   fontWeight: FontWeight.w800,
                 ),
               );
@@ -296,7 +328,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
             // NOTIFICATION BELL WITH BADGE
             _HeaderBadgeIconButton(
               icon: Icons.notifications_none_rounded,
-              iconSize: 25,
+              iconSize: Responsive.isSmallPhone(context) ? 23 : 25,
               badgeCount: unreadNotifsCount,
               badgeColor: AppColors.brandBrown,
               onTap: () {
@@ -304,7 +336,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
               },
             ),
 
-            const SizedBox(width: 10),
+            SizedBox(width: Responsive.isSmallPhone(context) ? 6 : 10),
           ],
         ),
 
@@ -313,7 +345,15 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         // =====================================
 
         drawer: Drawer(
-          width: (MediaQuery.sizeOf(context).width * 0.72).clamp(250.0, 310.0),
+          width: (Responsive.width(context) *
+                  Responsive.value(
+                    context,
+                    small: 0.80,
+                    regular: 0.74,
+                    large: 0.72,
+                    tablet: 0.45,
+                  ))
+              .clamp(248.0, 340.0),
           backgroundColor: Colors.transparent,
           surfaceTintColor: Colors.transparent,
           elevation: 0,
@@ -980,8 +1020,38 @@ class _ScrollHiddenBottomBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bottomInset = MediaQuery.of(context).padding.bottom;
-    final horizontalPadding = Responsive.isSmallPhone(context) ? 8.0 : 14.0;
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
+    final isSmall = Responsive.isSmallPhone(context);
+    final outerHorizontalMargin = Responsive.value(
+      context,
+      small: 12.0,
+      regular: 16.0,
+      large: 20.0,
+      tablet: 24.0,
+    );
+    final outerBottomMargin = bottomInset + (isSmall ? 8.0 : 12.0);
+    final capsulePadding = isSmall ? 4.0 : 6.0;
+    final tabVerticalPad = Responsive.value(
+      context,
+      small: 6.0,
+      regular: 7.5,
+      large: 8.5,
+      tablet: 9.0,
+    );
+    final iconSize = Responsive.value(
+      context,
+      small: 20.0,
+      regular: 22.0,
+      large: 24.0,
+      tablet: 25.0,
+    );
+    final labelFontSize = Responsive.value(
+      context,
+      small: 10.0,
+      regular: 11.0,
+      large: 11.5,
+      tablet: 12.0,
+    );
 
     return IgnorePointer(
       ignoring: !isVisible,
@@ -993,122 +1063,154 @@ class _ScrollHiddenBottomBar extends StatelessWidget {
           duration: const Duration(milliseconds: 200),
           curve: Curves.easeInOut,
           opacity: isVisible ? 1.0 : 0.0,
-          child: Container(
-            width: double.infinity,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              border: Border(
-                top: BorderSide(
-                  color: borderColor,
-                  width: 1.0,
-                ),
-              ),
-            ),
+          child: Padding(
             padding: EdgeInsets.fromLTRB(
-              horizontalPadding,
-              5,
-              horizontalPadding,
-              5 + bottomInset,
+              outerHorizontalMargin,
+              0,
+              outerHorizontalMargin,
+              outerBottomMargin,
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: List.generate(_tabs.length, (index) {
-                final tab = _tabs[index];
-                final isSelected = selectedIndex == index;
+            child: Center(
+              heightFactor: 1.0,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 540),
+                child: Container(
+                  padding: EdgeInsets.all(capsulePadding),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(
+                      color: borderColor.withValues(alpha: 0.75),
+                      width: 1.0,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.08),
+                        blurRadius: 18,
+                        offset: const Offset(0, 6),
+                      ),
+                      BoxShadow(
+                        color: activeCircleColor.withValues(alpha: 0.06),
+                        blurRadius: 10,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    children: List.generate(_tabs.length, (index) {
+                      final tab = _tabs[index];
+                      final isSelected = selectedIndex == index;
 
-                return Expanded(
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => onTap(index),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        AnimatedContainer(
-                          duration: const Duration(milliseconds: 220),
-                          curve: Curves.easeOutCubic,
-                          width: 34,
-                          height: 34,
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? activeCircleColor
-                                : Colors.transparent,
-                            shape: BoxShape.circle,
-                          ),
-                          alignment: Alignment.center,
-                          child: Stack(
-                            clipBehavior: Clip.none,
-                            alignment: Alignment.center,
-                            children: [
-                              Icon(
-                                isSelected
-                                    ? tab.activeIcon
-                                    : tab.inactiveIcon,
-                                color: isSelected
-                                    ? Colors.white
-                                    : inactiveIconColor,
-                                size: 23,
+                      return Expanded(
+                        child: Semantics(
+                          selected: isSelected,
+                          button: true,
+                          label: tab.label,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => onTap(index),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 220),
+                              curve: Curves.easeOutCubic,
+                              padding: EdgeInsets.symmetric(
+                                horizontal: isSmall ? 4.0 : 8.0,
+                                vertical: tabVerticalPad,
                               ),
-                              if (tab.badgeCount > 0)
-                                Positioned(
-                                  top: -4,
-                                  right: -7,
-                                  child: Container(
-                                    constraints: const BoxConstraints(
-                                      minWidth: 15,
-                                      minHeight: 15,
-                                    ),
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 3,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: activeCircleColor,
-                                      shape: BoxShape.circle,
-                                      border: Border.all(
-                                        color: Colors.white,
-                                        width: 1.5,
-                                      ),
-                                    ),
+                              decoration: BoxDecoration(
+                                color: isSelected
+                                    ? activeCircleColor.withValues(alpha: 0.12)
+                                    : Colors.transparent,
+                                borderRadius: BorderRadius.circular(999),
+                                border: isSelected
+                                    ? Border.all(
+                                        color: activeCircleColor.withValues(
+                                          alpha: 0.32,
+                                        ),
+                                        width: 1.0,
+                                      )
+                                    : null,
+                              ),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Stack(
+                                    clipBehavior: Clip.none,
                                     alignment: Alignment.center,
+                                    children: [
+                                      Icon(
+                                        isSelected
+                                            ? tab.activeIcon
+                                            : tab.inactiveIcon,
+                                        color: isSelected
+                                            ? activeCircleColor
+                                            : inactiveIconColor,
+                                        size: iconSize,
+                                      ),
+                                      if (tab.badgeCount > 0)
+                                        Positioned(
+                                          top: -4,
+                                          right: -8,
+                                          child: Container(
+                                            constraints: const BoxConstraints(
+                                              minWidth: 15,
+                                              minHeight: 15,
+                                            ),
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 3,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: activeCircleColor,
+                                              shape: BoxShape.circle,
+                                              border: Border.all(
+                                                color: Colors.white,
+                                                width: 1.5,
+                                              ),
+                                            ),
+                                            alignment: Alignment.center,
+                                            child: Text(
+                                              tab.badgeCount > 9
+                                                  ? '9+'
+                                                  : '${tab.badgeCount}',
+                                              style: const TextStyle(
+                                                color: Colors.white,
+                                                fontSize: 8.5,
+                                                fontWeight: FontWeight.w800,
+                                                height: 1.0,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 3),
+                                  FittedBox(
+                                    fit: BoxFit.scaleDown,
                                     child: Text(
-                                      tab.badgeCount > 9
-                                          ? '9+'
-                                          : '${tab.badgeCount}',
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 8.5,
-                                        fontWeight: FontWeight.w800,
-                                        height: 1.0,
+                                      tab.label,
+                                      maxLines: 1,
+                                      style: TextStyle(
+                                        color: isSelected
+                                            ? activeCircleColor
+                                            : inactiveIconColor,
+                                        fontSize: labelFontSize,
+                                        fontWeight: isSelected
+                                            ? FontWeight.w700
+                                            : FontWeight.w500,
+                                        letterSpacing: -0.1,
                                       ),
                                     ),
                                   ),
-                                ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            tab.label,
-                            maxLines: 1,
-                            style: TextStyle(
-                              color: isSelected
-                                  ? textColor
-                                  : inactiveIconColor,
-                              fontSize: 10,
-                              fontWeight: isSelected
-                                  ? FontWeight.w700
-                                  : FontWeight.w500,
-                              letterSpacing: -0.1,
+                                ],
+                              ),
                             ),
                           ),
                         ),
-                      ],
-                    ),
+                      );
+                    }),
                   ),
-                );
-              }),
+                ),
+              ),
             ),
           ),
         ),

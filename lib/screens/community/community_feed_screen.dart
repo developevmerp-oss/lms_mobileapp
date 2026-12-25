@@ -4,8 +4,10 @@ import 'package:provider/provider.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/responsive.dart';
 import '../../models/community_win_model.dart';
 import '../../providers/community_provider.dart';
+import '../common/app_shimmer.dart';
 import 'post_win_screen.dart';
 
 class CommunityFeedScreen extends StatefulWidget {
@@ -95,9 +97,7 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
         ),
       ),
       body: communityProvider.isLoading && wins.isEmpty
-          ? const Center(
-        child: CircularProgressIndicator(color: AppColors.primary),
-      )
+          ? const ShimmerListSkeleton(showSquareThumb: true)
           : RefreshIndicator(
         onRefresh: () => _refreshWins(communityProvider),
         color: AppColors.primary,
@@ -105,7 +105,7 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
             ? _buildEmptyState(context)
             : ListView.builder(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 92),
+          padding: Responsive.pagePadding(context, top: 8),
           itemCount: wins.length + 1,
           itemBuilder: (context, index) {
             if (index == 0) {
