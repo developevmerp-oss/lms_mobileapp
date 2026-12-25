@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/responsive.dart';
 import '../../providers/auth_provider.dart';
 
 class AffiliateScreen extends StatefulWidget {
@@ -83,7 +84,7 @@ class _AffiliateScreenState extends State<AffiliateScreen> {
         ),
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
+        padding: Responsive.pagePadding(context, top: 18),
         children: [
           // Attractive Gradient Hero Banner
           Container(

@@ -10,6 +10,7 @@ import '../../core/api/endpoints.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/responsive.dart';
 import '../../providers/auth_provider.dart';
+import '../common/app_shimmer.dart';
 import 'webinar_register_screen.dart';
 
 class WebinarScreen extends StatefulWidget {
@@ -325,10 +326,7 @@ class _WebinarScreenState extends State<WebinarScreen> {
               color: AppColors.primary,
               backgroundColor: AppColors.cardSurface,
               child: _isLoading
-                  ? const Center(
-                      child:
-                          CircularProgressIndicator(color: AppColors.primary),
-                    )
+                  ? const ShimmerListSkeleton(showSquareThumb: true)
                   : _webinars.isEmpty
                       ? ListView(
                           physics: const AlwaysScrollableScrollPhysics(),

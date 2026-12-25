@@ -7,6 +7,7 @@ import '../../core/api/api_client.dart';
 import '../../core/api/endpoints.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/form_validators.dart';
+import '../../core/utils/responsive.dart';
 import '../../providers/auth_provider.dart';
 import '../main_navigation_screen.dart';
 
@@ -268,14 +269,11 @@ class _WebinarRegisterScreenState extends State<WebinarRegisterScreen> {
         ),
       ),
       body: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(
-          16,
-          16,
-          16,
-          24 + MediaQuery.of(context).padding.bottom,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+        padding: Responsive.pagePadding(context),
+        child: Responsive.centeredContent(
+          context,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // Webinar Summary Card
             Container(
@@ -482,6 +480,7 @@ class _WebinarRegisterScreenState extends State<WebinarRegisterScreen> {
               ),
             ),
           ],
+        ),
         ),
       ),
     );

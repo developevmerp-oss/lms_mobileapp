@@ -16,6 +16,7 @@ import '../../providers/community_provider.dart';
 import '../../providers/course_provider.dart';
 import '../../providers/stats_provider.dart';
 import '../classes/classes_screen.dart';
+import '../common/app_shimmer.dart';
 import '../common/course_purchase_sheet.dart';
 import '../common/dashboard_shared_widgets.dart';
 import '../common/tier_purchase_dialog.dart';
@@ -414,11 +415,11 @@ class _GeneralDashboardScreenState extends State<GeneralDashboardScreen> {
     required void Function(Course course) onCourseTap,
   }) {
     if (isLoading) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 32),
-        child: Center(
-          child: CircularProgressIndicator(color: AppColors.primary),
-        ),
+      return const ShimmerListSkeleton(
+        itemCount: 3,
+        padding: EdgeInsets.symmetric(vertical: 8),
+        shrinkWrap: true,
+        physics: NeverScrollableScrollPhysics(),
       );
     }
     if (courses.isEmpty) {

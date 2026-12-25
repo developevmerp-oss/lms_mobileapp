@@ -4,6 +4,7 @@ import '../../core/api/api_client.dart';
 import '../../core/api/endpoints.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/form_validators.dart';
+import '../../core/utils/responsive.dart';
 import '../../providers/auth_provider.dart';
 import 'register_screen.dart';
 
@@ -62,17 +63,24 @@ class _LoginScreenState extends State<LoginScreen> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
-        builder: (context, setModalState) => Padding(
-          padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
-          child: Container(
-            padding: const EdgeInsets.all(24),
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
+        builder: (context, setModalState) => SafeArea(
+          top: false,
+          child: Padding(
+            padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
+            child: Center(
+              heightFactor: 1.0,
+              child: ConstrainedBox(
+                constraints: Responsive.sheetConstraints(ctx),
+                child: Container(
+                  padding: EdgeInsets.all(Responsive.horizontalPadding(ctx) + 4),
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+                  ),
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -218,6 +226,10 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
         ),
       ),
+    ),
+    ),
+    ),
+    ),
     );
   }
 
@@ -234,17 +246,25 @@ class _LoginScreenState extends State<LoginScreen> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
-        builder: (context, setModalState) => Padding(
-          padding:
-              EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
-          child: Container(
-            padding: const EdgeInsets.all(24),
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
+        builder: (context, setModalState) => SafeArea(
+          top: false,
+          child: Padding(
+            padding:
+                EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
+            child: Center(
+              heightFactor: 1.0,
+              child: ConstrainedBox(
+                constraints: Responsive.sheetConstraints(ctx),
+                child: Container(
+                  padding: EdgeInsets.all(Responsive.horizontalPadding(ctx) + 4),
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    borderRadius:
+                        BorderRadius.vertical(top: Radius.circular(28)),
+                  ),
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
@@ -472,32 +492,10 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
         ),
       ),
-    );
-  }
-
-  Widget _buildSocialButton({
-    required VoidCallback onTap,
-    required Widget child,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 76,
-        height: 50,
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(25),
-          border: Border.all(color: AppColors.borderLight, width: 1.2),
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.primary.withOpacity(0.08),
-              blurRadius: 12,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Center(child: child),
-      ),
+    ),
+    ),
+    ),
+    ),
     );
   }
 
@@ -577,7 +575,13 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final auth = Provider.of<AuthProvider>(context);
-    final topPad = MediaQuery.of(context).padding.top;
+    final topPad = MediaQuery.paddingOf(context).top;
+    final bottomPad = MediaQuery.paddingOf(context).bottom;
+    final isSmall = Responsive.isSmallPhone(context);
+    final isCompactH = Responsive.isCompactHeight(context);
+    final headerBottomPad = isCompactH ? 50.0 : 62.0;
+    final logoSize = isSmall ? 66.0 : 78.0;
+    final hPad = Responsive.horizontalPadding(context) + 4;
 
     return Scaffold(
       backgroundColor: AppColors.cream,
@@ -590,14 +594,14 @@ class _LoginScreenState extends State<LoginScreen> {
             children: [
               Container(
                 width: double.infinity,
-                padding: EdgeInsets.fromLTRB(12, topPad + 10, 12, 62),
+                padding: EdgeInsets.fromLTRB(12, topPad + 10, 12, headerBottomPad),
                 decoration: const BoxDecoration(
                   gradient: AppColors.primaryGradient,
                 ),
                 child: Row(
                   children: [
                     const SizedBox(width: 48),
-                    const Expanded(
+                    Expanded(
                       child: Text(
                         'Sign In',
                         textAlign: TextAlign.center,
@@ -605,7 +609,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: AppColors.white,
-                          fontSize: 17.5,
+                          fontSize: Responsive.sp(context, 17.5),
                           fontWeight: FontWeight.w800,
                           letterSpacing: -0.2,
                         ),
@@ -640,9 +644,9 @@ class _LoginScreenState extends State<LoginScreen> {
               Positioned(
                 bottom: -18,
                 child: Container(
-                  width: 78,
-                  height: 78,
-                  padding: const EdgeInsets.all(14),
+                  width: logoSize,
+                  height: logoSize,
+                  padding: EdgeInsets.all(isSmall ? 11 : 14),
                   decoration: BoxDecoration(
                     color: AppColors.cardSurface,
                     shape: BoxShape.circle,
@@ -652,10 +656,10 @@ class _LoginScreenState extends State<LoginScreen> {
                   child: Image.asset(
                     'assets/images/logo/logoicon.png',
                     fit: BoxFit.contain,
-                    errorBuilder: (_, __, ___) => const Icon(
+                    errorBuilder: (_, __, ___) => Icon(
                       Icons.palette_rounded,
                       color: AppColors.primary,
-                      size: 34,
+                      size: isSmall ? 28 : 34,
                     ),
                   ),
                 ),
@@ -666,9 +670,14 @@ class _LoginScreenState extends State<LoginScreen> {
           // Scrollable Form Body
           Expanded(
             child: SingleChildScrollView(
-              physics: const ClampingScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(22, 34, 22, 28),
-              child: Form(
+              physics: const AlwaysScrollableScrollPhysics(
+                parent: BouncingScrollPhysics(),
+              ),
+              padding: EdgeInsets.fromLTRB(hPad, 30, hPad, 24 + bottomPad),
+              child: Responsive.centeredContent(
+                context,
+                maxWidth: 480,
+                child: Form(
                 key: _formKey,
                 autovalidateMode: AutovalidateMode.onUserInteraction,
                 child: Column(
@@ -793,71 +802,9 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 28),
-
-                  // Or Sign in with
-                  const Row(
-                    children: [
-                      Expanded(
-                        child: Divider(
-                          color: AppColors.divider,
-                          thickness: 1,
-                        ),
-                      ),
-                      Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 14),
-                        child: Text(
-                          'Or Sign in with',
-                          style: TextStyle(
-                            color: AppColors.textMuted,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                      Expanded(
-                        child: Divider(
-                          color: AppColors.divider,
-                          thickness: 1,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 18),
-
-                  // Social login cards
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      _buildSocialButton(
-                        onTap: () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Google Sign-In is coming soon'),
-                            ),
-                          );
-                        },
-                        child: const _GoogleIcon(size: 22),
-                      ),
-                      const SizedBox(width: 20),
-                      _buildSocialButton(
-                        onTap: () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Apple Sign-In is coming soon'),
-                            ),
-                          );
-                        },
-                        child: const Icon(
-                          Icons.apple,
-                          color: AppColors.textPrimary,
-                          size: 26,
-                        ),
-                      ),
-                    ],
-                  ),
                 ],
                 ),
+              ),
               ),
             ),
           ),
@@ -865,77 +812,5 @@ class _LoginScreenState extends State<LoginScreen> {
       ),
     );
   }
-}
-
-// Crisp, self-contained 4-color Google G logo icon
-class _GoogleIcon extends StatelessWidget {
-  const _GoogleIcon({this.size = 22});
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    return CustomPaint(
-      size: Size(size, size),
-      painter: _GoogleLogoPainter(),
-    );
-  }
-}
-
-class _GoogleLogoPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final double w = size.width;
-    final double h = size.height;
-    final center = Offset(w / 2, h / 2);
-    final radius = w / 2;
-    final strokeWidth = w * 0.22;
-
-    final rect =
-        Rect.fromCircle(center: center, radius: radius - strokeWidth / 2);
-
-    final paintBlue = Paint()
-      ..color = AppColors.googleBlue
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth
-      ..strokeCap = StrokeCap.butt;
-
-    final paintGreen = Paint()
-      ..color = AppColors.googleGreen
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth
-      ..strokeCap = StrokeCap.butt;
-
-    final paintYellow = Paint()
-      ..color = AppColors.googleYellow
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth
-      ..strokeCap = StrokeCap.butt;
-
-    final paintRed = Paint()
-      ..color = AppColors.googleRed
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth
-      ..strokeCap = StrokeCap.butt;
-  
-    // Top arc (Red)
-    canvas.drawArc(rect, 3.4, 1.8, false, paintRed);
-    // Left arc (Yellow)
-    canvas.drawArc(rect, 2.35, 1.15, false, paintYellow);
-    // Bottom arc (Green)
-    canvas.drawArc(rect, 0.75, 1.65, false, paintGreen);
-    // Right arc (Blue)
-    canvas.drawArc(rect, -0.75, 1.55, false, paintBlue);
-
-    // Blue horizontal bar
-    final barPaint = Paint()
-      ..color = AppColors.googleBlue
-      ..style = PaintingStyle.fill;
-    final barRect = Rect.fromLTWH(w * 0.44, h * 0.39, w * 0.52, strokeWidth);
-    canvas.drawRRect(
-        RRect.fromRectAndRadius(barRect, const Radius.circular(2)), barPaint);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 

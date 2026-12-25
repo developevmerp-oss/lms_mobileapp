@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/form_validators.dart';
+import '../../core/utils/responsive.dart';
 import '../../providers/auth_provider.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -153,7 +154,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
-    final topPad = MediaQuery.of(context).padding.top;
+    final topPad = MediaQuery.paddingOf(context).top;
+    final bottomPad = MediaQuery.paddingOf(context).bottom;
+    final isSmall = Responsive.isSmallPhone(context);
+    final isCompactH = Responsive.isCompactHeight(context);
+    final headerBottomPad = isCompactH ? 50.0 : 62.0;
+    final logoSize = isSmall ? 66.0 : 78.0;
+    final hPad = Responsive.horizontalPadding(context) + 4;
 
     return Scaffold(
       backgroundColor: AppColors.cream,
@@ -166,7 +173,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             children: [
               Container(
                 width: double.infinity,
-                padding: EdgeInsets.fromLTRB(12, topPad + 10, 12, 62),
+                padding: EdgeInsets.fromLTRB(12, topPad + 10, 12, headerBottomPad),
                 decoration: const BoxDecoration(
                   gradient: AppColors.primaryGradient,
                 ),
@@ -180,7 +187,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         size: 19,
                       ),
                     ),
-                    const Expanded(
+                    Expanded(
                       child: Text(
                         'Register New Account',
                         textAlign: TextAlign.center,
@@ -188,7 +195,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: AppColors.white,
-                          fontSize: 17.5,
+                          fontSize: Responsive.sp(context, 17.5),
                           fontWeight: FontWeight.w800,
                           letterSpacing: -0.2,
                         ),
@@ -215,9 +222,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
               Positioned(
                 bottom: -18,
                 child: Container(
-                  width: 78,
-                  height: 78,
-                  padding: const EdgeInsets.all(14),
+                  width: logoSize,
+                  height: logoSize,
+                  padding: EdgeInsets.all(isSmall ? 11 : 14),
                   decoration: BoxDecoration(
                     color: AppColors.cardSurface,
                     shape: BoxShape.circle,
@@ -227,10 +234,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   child: Image.asset(
                     'assets/images/logo/logoicon.png',
                     fit: BoxFit.contain,
-                    errorBuilder: (_, __, ___) => const Icon(
+                    errorBuilder: (_, __, ___) => Icon(
                       Icons.palette_rounded,
                       color: AppColors.primary,
-                      size: 34,
+                      size: isSmall ? 28 : 34,
                     ),
                   ),
                 ),
@@ -244,8 +251,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
               physics: const AlwaysScrollableScrollPhysics(
                 parent: BouncingScrollPhysics(),
               ),
-              padding: const EdgeInsets.fromLTRB(22, 34, 22, 28),
-              child: Form(
+              padding: EdgeInsets.fromLTRB(hPad, 30, hPad, 24 + bottomPad),
+              child: Responsive.centeredContent(
+                context,
+                maxWidth: 480,
+                child: Form(
                 key: _formKey,
                 autovalidateMode: _hasSubmitted
                     ? AutovalidateMode.onUserInteraction
@@ -387,8 +397,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     const SizedBox(height: 18),
 
                     // Already have an account? Sign In
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         const Text(
                           'Already have an account? ',
@@ -413,6 +424,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     ),
                   ],
                 ),
+              ),
               ),
             ),
           ),

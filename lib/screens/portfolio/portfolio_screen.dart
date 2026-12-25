@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/form_validators.dart';
+import '../../core/utils/responsive.dart';
 import '../../providers/stats_provider.dart';
 
 class PortfolioScreen extends StatefulWidget {
@@ -230,7 +231,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
         backgroundColor: Colors.white,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+          padding: Responsive.pagePadding(context),
           children: [
             // Hero Showcase Banner
             Container(

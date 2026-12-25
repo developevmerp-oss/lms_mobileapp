@@ -7,6 +7,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/responsive.dart';
 import '../../models/reward_model.dart';
 import '../../providers/stats_provider.dart';
+import '../common/app_shimmer.dart';
 
 class RewardsScreen extends StatefulWidget {
   const RewardsScreen({super.key});
@@ -803,13 +804,10 @@ class _RewardsScreenState extends State<RewardsScreen> {
               ),
             ),
             if (_isLoading)
-              const SliverFillRemaining(
-                hasScrollBody: false,
-                child: Padding(
-                  padding: EdgeInsets.all(32),
-                  child: Center(
-                    child: CircularProgressIndicator(color: AppColors.primary),
-                  ),
+              const SliverToBoxAdapter(
+                child: ShimmerGridSkeleton(
+                  shrinkWrap: true,
+                  physics: NeverScrollableScrollPhysics(),
                 ),
               )
             else
@@ -818,14 +816,20 @@ class _RewardsScreenState extends State<RewardsScreen> {
                   Responsive.horizontalPadding(context),
                   4,
                   Responsive.horizontalPadding(context),
-                  24,
+                  Responsive.bottomBarClearance(context),
                 ),
                 sliver: SliverGrid(
                   gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: Responsive.gridColumns(context),
                     mainAxisSpacing: 14,
                     crossAxisSpacing: 12,
-                    childAspectRatio: Responsive.isSmallPhone(context) ? 0.54 : 0.58,
+                    childAspectRatio: Responsive.value(
+                      context,
+                      small: 0.52,
+                      regular: 0.57,
+                      large: 0.61,
+                      tablet: 0.66,
+                    ),
                   ),
                   delegate: SliverChildBuilderDelegate(
                         (context, index) {

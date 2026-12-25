@@ -256,12 +256,6 @@ class AppColors {
   static const Color infoRoyalBg = Color(0xFFE0F2FE);
   static const Color infoBorder = Color(0xFFBAE6FD);
 
-  /// Brand OAuth Logins (Google)
-  static const Color googleBlue = Color(0xFF4285F4);
-  static const Color googleRed = Color(0xFFEA4335);
-  static const Color googleYellow = Color(0xFFFBBC05);
-  static const Color googleGreen = Color(0xFF34A853);
-
   // =========================================================================
   // 7. SHADOWS & OVERLAYS
   // =========================================================================

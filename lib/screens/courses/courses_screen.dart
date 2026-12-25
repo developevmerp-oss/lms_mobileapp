@@ -8,6 +8,7 @@ import '../../models/course_model.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/course_provider.dart';
 import '../../providers/stats_provider.dart';
+import '../common/app_shimmer.dart';
 import '../common/course_purchase_sheet.dart';
 import '../common/tier_purchase_dialog.dart';
 import '../main_navigation_screen.dart';
@@ -149,7 +150,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
         color: AppTheme.primaryOrange,
         backgroundColor: AppColors.white,
         child: courseProvider.isLoading
-            ? const Center(child: CircularProgressIndicator(color: AppTheme.primaryOrange))
+            ? const ShimmerListSkeleton(showHeaderChips: true)
             : Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -232,7 +233,13 @@ class _CoursesScreenState extends State<CoursesScreen> {
                   // 1. Compact Featured Banners
                   if (featuredCourses.isNotEmpty) ...[
                     SizedBox(
-                      height: 142,
+                      height: Responsive.value(
+                        context,
+                        small: 136.0,
+                        regular: 144.0,
+                        large: 154.0,
+                        tablet: 168.0,
+                      ),
                       child: ListView.builder(
                         scrollDirection: Axis.horizontal,
                         itemCount: featuredCourses.length,
@@ -1309,8 +1316,12 @@ class _CoursesScreenState extends State<CoursesScreen> {
         MaterialPageRoute(builder: (_) => CourseDetailScreen(course: course)),
       );
     } else if (isStandalone && isExpired) {
-      final url = 'https://www.ravishingarthub.com/subscribe?courseId=${course.id}';
-      launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Enrollment for this course has closed.'),
+          backgroundColor: AppColors.error,
+        ),
+      );
     } else if (isStandalone && isUpcoming) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -1319,8 +1330,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
         ),
       );
     } else if (isStandalone) {
-      final url = 'https://www.ravishingarthub.com/subscribe?courseId=${course.id}';
-      launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+      CoursePurchaseSheet.show(context, course: course);
     } else {
       TierPurchaseDialog.show(
         context,

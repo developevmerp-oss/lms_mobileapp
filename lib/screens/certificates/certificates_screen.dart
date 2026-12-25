@@ -5,7 +5,9 @@ import '../../core/api/api_client.dart';
 import '../../core/api/endpoints.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/responsive.dart';
 import '../../models/certificate_model.dart';
+import '../common/app_shimmer.dart';
 
 class CertificatesScreen extends StatefulWidget {
   const CertificatesScreen({super.key});
@@ -106,9 +108,7 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
         color: AppTheme.primaryOrange,
         backgroundColor: Colors.white,
         child: _isLoading
-            ? const Center(
-          child: CircularProgressIndicator(color: AppTheme.primaryOrange),
-        )
+            ? const ShimmerListSkeleton(showSquareThumb: true)
             : _certificates.isEmpty
             ? ListView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -170,7 +170,7 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
         )
             : ListView.builder(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+          padding: Responsive.pagePadding(context),
           itemCount: _certificates.length + 1,
           itemBuilder: (ctx, idx) {
             if (idx == 0) {

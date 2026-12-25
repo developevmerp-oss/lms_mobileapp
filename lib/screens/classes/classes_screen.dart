@@ -9,6 +9,7 @@ import '../../models/live_class_model.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/class_provider.dart';
 import '../../providers/stats_provider.dart';
+import '../common/app_shimmer.dart';
 import '../common/tier_purchase_dialog.dart';
 
 class ClassesScreen extends StatefulWidget {
@@ -451,11 +452,7 @@ class _ClassesScreenState extends State<ClassesScreen>
             ),
           Expanded(
             child: classProvider.isLoading && upcoming.isEmpty && past.isEmpty
-                ? const Center(
-              child: CircularProgressIndicator(
-                color: AppTheme.primaryOrange,
-              ),
-            )
+                ? const ShimmerListSkeleton(showSquareThumb: false)
                 : TabBarView(
               controller: _tabController,
               children: [

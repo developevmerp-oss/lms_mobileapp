@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/live_class_model.dart';
 import '../../providers/class_provider.dart';
+import '../common/app_shimmer.dart';
 import '../../providers/stats_provider.dart';
 
 class LiveClassesScreen extends StatefulWidget {
@@ -194,9 +195,7 @@ class _LiveClassesScreenState extends State<LiveClassesScreen>
             child: classProvider.isLoading &&
                 upcoming.isEmpty &&
                 replays.isEmpty
-                ? const Center(
-              child: CircularProgressIndicator(color: AppColors.primary),
-            )
+                ? const ShimmerListSkeleton(showSquareThumb: false)
                 : TabBarView(
               controller: _tabController,
               children: [

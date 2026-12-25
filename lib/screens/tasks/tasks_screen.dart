@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/responsive.dart';
 import '../../models/assignment_model.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/task_provider.dart';
+import '../common/app_shimmer.dart';
 
 class TasksScreen extends StatefulWidget {
   const TasksScreen({super.key});
@@ -233,9 +235,7 @@ class _TasksScreenState extends State<TasksScreen> {
         color: AppColors.primary,
         backgroundColor: AppColors.white,
         child: taskProvider.isLoading
-            ? const Center(
-          child: CircularProgressIndicator(color: AppColors.primary),
-        )
+            ? const ShimmerListSkeleton(showSquareThumb: false)
             : allAssignments.isEmpty
             ? ListView(
           padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -299,7 +299,7 @@ class _TasksScreenState extends State<TasksScreen> {
           ],
         )
             : ListView.builder(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 36),
+          padding: Responsive.pagePadding(context),
           itemCount: visibleAssignments.isEmpty
               ? 3
               : visibleAssignments.length + 2,

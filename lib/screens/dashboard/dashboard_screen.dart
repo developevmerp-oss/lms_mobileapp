@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../core/api/endpoints.dart';
+import '../../core/services/razorpay_payment_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/level_helper.dart';
@@ -17,6 +18,7 @@ import '../../providers/community_provider.dart';
 import '../../providers/course_provider.dart';
 import '../../providers/stats_provider.dart';
 import '../classes/classes_screen.dart';
+import '../common/app_shimmer.dart';
 import '../common/course_purchase_sheet.dart';
 import '../common/dashboard_shared_widgets.dart';
 import '../common/tier_purchase_dialog.dart';
@@ -276,7 +278,7 @@ class _DashboardCourseViewModel {
       title: title,
       imageUrl: imageUrl,
       levelCode: levelCode,
-      levelBadge: '$levelCode Â· $statusText',
+      levelBadge: '$levelCode · $statusText',
       isUnlocked: isUnlocked,
       lessonsBadge: _resolveLessonsBadge(course),
       statusText: statusText,
@@ -329,6 +331,8 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   String? _togglingHabitId;
   bool _isCompletingAll = false;
+  final RazorpayPaymentService _paymentService = RazorpayPaymentService();
+  String? _payingPlanId;
   bool _isUserDraggingBanner = false;
   int _currentBannerPage = 0;
   int _latestSlideCount = 2;
@@ -391,6 +395,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     _bannerPageController.dispose();
     _pulseController.dispose();
     _searchController.dispose();
+    _paymentService.dispose();
     super.dispose();
   }
 
@@ -995,9 +1000,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     if (statsProvider.isLoading &&
         stats == null &&
         courseProvider.courses.isEmpty) {
-      return const Center(
-        child: CircularProgressIndicator(color: AppColors.primary),
-      );
+      return const ShimmerDashboardSkeleton();
     }
 
     if (isGeneral) {
@@ -1246,7 +1249,13 @@ class _DashboardScreenState extends State<DashboardScreen>
             _restartBannerAutoSlide();
           },
           child: SizedBox(
-            height: 176,
+            height: Responsive.value(
+              context,
+              small: 184.0,
+              regular: 180.0,
+              large: 192.0,
+              tablet: 216.0,
+            ),
             child: PageView.builder(
               controller: _bannerPageController,
               physics: const BouncingScrollPhysics(),
@@ -1320,45 +1329,53 @@ class _DashboardScreenState extends State<DashboardScreen>
                             ),
                           ),
                           Padding(
-                            padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+                            padding: EdgeInsets.all(
+                              Responsive.isSmallPhone(context) ? 14 : 18,
+                            ),
                             child: FractionallySizedBox(
                               alignment: Alignment.centerLeft,
-                              widthFactor: 0.74,
+                              widthFactor: Responsive.isSmallPhone(context)
+                                  ? 0.88
+                                  : 0.76,
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 mainAxisAlignment:
                                     MainAxisAlignment.spaceBetween,
                                 children: [
-                                  Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Text(
-                                        slide.title,
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          fontFamily: AppTheme.fontDisplay,
-                                          color: Colors.white,
-                                          fontSize: 19,
-                                          fontWeight: FontWeight.w800,
-                                          height: 1.15,
+                                  Flexible(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          slide.title,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontFamily: AppTheme.fontDisplay,
+                                            color: Colors.white,
+                                            fontSize:
+                                                Responsive.sp(context, 18.5),
+                                            fontWeight: FontWeight.w800,
+                                            height: 1.15,
+                                          ),
                                         ),
-                                      ),
-                                      const SizedBox(height: 6),
-                                      Text(
-                                        slide.subtitle,
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          color: Colors.white
-                                              .withValues(alpha: 0.88),
-                                          fontSize: 11.5,
-                                          height: 1.35,
+                                        const SizedBox(height: 6),
+                                        Text(
+                                          slide.subtitle,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            color: Colors.white
+                                                .withValues(alpha: 0.88),
+                                            fontSize:
+                                                Responsive.sp(context, 11.5),
+                                            height: 1.35,
+                                          ),
                                         ),
-                                      ),
-                                    ],
+                                      ],
+                                    ),
                                   ),
                                   Container(
                                     padding: const EdgeInsets.symmetric(
@@ -2223,8 +2240,106 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   // --- Sub-Views ---
 
+  Future<void> _handlePayNextInstallment(dynamic plan) async {
+    final planId = plan.id?.toString() ?? '';
+    if (planId.isEmpty || _payingPlanId != null) return;
+
+    final statsProvider = context.read<StatsProvider>();
+    final user = context.read<AuthProvider>().user;
+    final email = (user?.email ?? '').trim();
+    if (email.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please log in with a valid email before paying.'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+      return;
+    }
+
+    setState(() => _payingPlanId = planId);
+
+    final num instAmount = plan.installmentAmount is num
+        ? plan.installmentAmount as num
+        : (num.tryParse(plan.installmentAmount.toString()) ?? 0);
+    final int totalInst = plan.totalInstallments is int
+        ? plan.totalInstallments as int
+        : (int.tryParse(plan.totalInstallments.toString()) ?? 3);
+    final String tierCode = plan.tierCode?.toString() ?? 'L3';
+    final String tierName = plan.tierName?.toString() ?? 'Diamond Club';
+
+    final result = await _paymentService.startPayment(
+      amount: instAmount,
+      tierCode: tierCode,
+      tierName: tierName,
+      customerEmail: email,
+      customerName: user?.name ?? 'Art Student',
+      customerPhone: user?.phone,
+      isInstallment: true,
+      existingPlanId: planId,
+      installmentAmount: instAmount,
+      totalInstallments: totalInst,
+      description: '$tierName ($tierCode) Installment',
+    );
+
+    if (!mounted) return;
+    setState(() => _payingPlanId = null);
+
+    final messenger = ScaffoldMessenger.of(context);
+    if (result.isSuccess) {
+      try {
+        await statsProvider.fetchInstallments();
+        await statsProvider.fetchDashboardStats();
+      } catch (_) {}
+      if (!mounted) return;
+      messenger.showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          content: Text(result.message),
+          backgroundColor: AppColors.emerald,
+        ),
+      );
+    } else {
+      messenger.showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          content: Text(result.message),
+          backgroundColor:
+              result.isCancelled ? AppColors.amber : AppColors.error,
+        ),
+      );
+    }
+  }
+
   Widget _buildInstallmentBanner(dynamic plan) {
     final isOverdue = plan.status == 'overdue';
+    final isPayingThis = _payingPlanId == plan.id?.toString();
+    final isCompact = MediaQuery.sizeOf(context).width < 360;
+
+    final payButton = ElevatedButton(
+      onPressed: _payingPlanId != null ? null : () => _handlePayNextInstallment(plan),
+      style: ElevatedButton.styleFrom(
+        backgroundColor: isOverdue ? AppColors.error : AppColors.primary,
+        foregroundColor: AppColors.white,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        elevation: 0,
+      ),
+      child: isPayingThis
+          ? const SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: AppColors.white,
+              ),
+            )
+          : const Text(
+              'Pay Now',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+            ),
+    );
+
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(16),
@@ -2250,56 +2365,69 @@ class _DashboardScreenState extends State<DashboardScreen>
           ),
         ],
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ScaleTransition(
-            scale: _pulseAnimation,
-            child: Container(
-              padding: const EdgeInsets.all(11),
-              decoration: BoxDecoration(
-                color: isOverdue
-                    ? AppColors.errorBgLight
-                    : AppColors.amberBgWarm,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                isOverdue
-                    ? Icons.error_outline_rounded
-                    : Icons.calendar_month_rounded,
-                color: isOverdue ? AppColors.error : AppColors.terracottaDark,
-                size: 22,
-              ),
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  isOverdue
-                      ? 'Overdue Installment Alert'
-                      : 'Active Installment Plan',
-                  style: TextStyle(
+          Row(
+            children: [
+              ScaleTransition(
+                scale: _pulseAnimation,
+                child: Container(
+                  padding: const EdgeInsets.all(11),
+                  decoration: BoxDecoration(
                     color: isOverdue
-                        ? AppColors.error
-                        : AppColors.terracottaDark,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
+                        ? AppColors.errorBgLight
+                        : AppColors.amberBgWarm,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    isOverdue
+                        ? Icons.error_outline_rounded
+                        : Icons.calendar_month_rounded,
+                    color: isOverdue ? AppColors.error : AppColors.terracottaDark,
+                    size: 22,
                   ),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  'Pay Installment #${plan.paidInstallments + 1} of ${plan.totalInstallments} Â· â‚¹${plan.installmentAmount}',
-                  style: const TextStyle(
-                    color: AppColors.textPrimary,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      isOverdue
+                          ? 'Overdue Installment Alert'
+                          : 'Active Installment Plan',
+                      style: TextStyle(
+                        color: isOverdue
+                            ? AppColors.error
+                            : AppColors.terracottaDark,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Pay Installment #${plan.paidInstallments + 1} of ${plan.totalInstallments} · ₹${plan.installmentAmount}',
+                      style: const TextStyle(
+                        color: AppColors.textPrimary,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
                 ),
+              ),
+              if (!isCompact) ...[
+                const SizedBox(width: 10),
+                payButton,
               ],
-            ),
+            ],
           ),
+          if (isCompact) ...[
+            const SizedBox(height: 12),
+            payButton,
+          ],
         ],
       ),
     );
@@ -3328,124 +3456,151 @@ class _DashboardScreenState extends State<DashboardScreen>
       BuildContext context,
       Map<String, Map<String, dynamic>> auditData,
       ) {
+    final restoreBottomBar = MainNavigationScreen.hideBottomBar(context);
     showModalBottomSheet(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (ctx) => Container(
-        padding: const EdgeInsets.fromLTRB(22, 16, 22, 28),
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 44,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppColors.border,
-                  borderRadius: BorderRadius.circular(2),
-                ),
+      builder: (ctx) => SafeArea(
+        top: false,
+        child: Center(
+          heightFactor: 1.0,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: Responsive.maxSheetWidth,
+              maxHeight: MediaQuery.sizeOf(ctx).height * 0.86,
+            ),
+            child: Container(
+              padding: EdgeInsets.fromLTRB(
+                Responsive.horizontalPadding(ctx) + 4,
+                16,
+                Responsive.horizontalPadding(ctx) + 4,
+                20,
               ),
-            ),
-            const SizedBox(height: 16),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Expanded(
-                  child: Text(
-                    '6â€“Dimension Audit Breakdown',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: AppColors.textPrimary,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: -0.4,
-                    ),
-                  ),
-                ),
-                IconButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  icon: const Icon(
-                    Icons.close_rounded,
-                    color: AppColors.textMuted,
-                  ),
-                ),
-              ],
-            ),
-            const Text(
-              'Your comprehensive evaluation beyond basic crafting across core artist-entrepreneur pillars.',
-              style: TextStyle(color: AppColors.textMuted, fontSize: 12),
-            ),
-            const SizedBox(height: 16),
-            ...auditData.entries.map((entry) {
-              final name = entry.key;
-              final val = entry.value['val'] as int;
-              final sub = entry.value['sub'] as String;
-              final desc = entry.value['desc'] as String;
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: AppColors.cream,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: AppColors.border.withValues(alpha: 0.6),
-                    ),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Expanded(
-                            child: Text(
-                              '$name ($sub)',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: AppColors.textPrimary,
-                                fontSize: 13,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            '$val%',
-                            style: const TextStyle(
-                              color: AppColors.terracottaDark,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
-                        ],
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 44,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: AppColors.border,
+                        borderRadius: BorderRadius.circular(2),
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        desc,
-                        style: const TextStyle(
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          '6-Dimension Audit Breakdown',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: AppColors.textPrimary,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: -0.4,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        icon: const Icon(
+                          Icons.close_rounded,
                           color: AppColors.textMuted,
-                          fontSize: 11.5,
-                          height: 1.3,
                         ),
                       ),
                     ],
                   ),
-                ),
-              );
-            }),
-          ],
+                  const Text(
+                    'Your comprehensive evaluation beyond basic crafting across core artist-entrepreneur pillars.',
+                    style: TextStyle(color: AppColors.textMuted, fontSize: 12),
+                  ),
+                  const SizedBox(height: 16),
+                  Flexible(
+                    child: SingleChildScrollView(
+                      physics: const BouncingScrollPhysics(),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: auditData.entries.map((entry) {
+                          final name = entry.key;
+                          final val = entry.value['val'] as int;
+                          final sub = entry.value['sub'] as String;
+                          final desc = entry.value['desc'] as String;
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: AppColors.cream,
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: AppColors.border.withValues(alpha: 0.6),
+                                ),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          '$name ($sub)',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            color: AppColors.textPrimary,
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Text(
+                                        '$val%',
+                                        style: const TextStyle(
+                                          color: AppColors.terracottaDark,
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w900,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    desc,
+                                    style: const TextStyle(
+                                      color: AppColors.textMuted,
+                                      fontSize: 11.5,
+                                      height: 1.3,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
-    );
+    ).whenComplete(() => restoreBottomBar?.call());
   }
 
   Widget _buildMilestonesCard(List<dynamic> milestones) {
