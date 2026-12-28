@@ -35,9 +35,8 @@ class _WebinarScreenState extends State<WebinarScreen> {
 
   String _joinedPrefsKey() {
     final user = context.read<AuthProvider>().user;
-    final userKey = (user?.id.isNotEmpty == true)
-        ? user!.id
-        : (user?.email ?? 'guest');
+    final userKey =
+        (user?.id.isNotEmpty == true) ? user!.id : (user?.email ?? 'guest');
     return 'joined_webinars_$userKey';
   }
 
@@ -84,7 +83,8 @@ class _WebinarScreenState extends State<WebinarScreen> {
       final email = (user?.email ?? '').toLowerCase();
       for (final r in regs) {
         if (r is Map) {
-          final rId = (r['studentId'] ?? r['userId'] ?? r['id'] ?? '').toString();
+          final rId =
+              (r['studentId'] ?? r['userId'] ?? r['id'] ?? '').toString();
           final rEmail = (r['email'] ?? '').toString().toLowerCase();
           if ((uid.isNotEmpty && rId == uid) ||
               (email.isNotEmpty && rEmail == email)) {
@@ -390,8 +390,7 @@ class _WebinarScreenState extends State<WebinarScreen> {
                             final zoomUrl =
                                 (item['zoomJoinUrl'] ?? item['meetingUrl'])
                                     ?.toString();
-                            final waUrl =
-                                item['whatsappGroupUrl']?.toString();
+                            final waUrl = item['whatsappGroupUrl']?.toString();
                             final prepVideoUrl =
                                 (item['prepVideoUrl'] ?? item['recordingUrl'])
                                     ?.toString();
