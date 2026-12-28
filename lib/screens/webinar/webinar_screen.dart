@@ -150,9 +150,6 @@ class _WebinarScreenState extends State<WebinarScreen> {
     }
 
     try {
-      if (forceHostRefresh) {
-        await ApiClient.resolveWorkingHost(forceRefresh: true);
-      }
       final res = await ApiClient.get(Endpoints.webinarEvents);
       if (res.statusCode == 200) {
         final data = jsonDecode(res.body);

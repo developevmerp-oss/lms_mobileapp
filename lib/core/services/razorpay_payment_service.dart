@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:razorpay_flutter/razorpay_flutter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api/api_client.dart';
 import '../api/endpoints.dart';
@@ -198,6 +199,13 @@ class RazorpayPaymentService {
     _initRazorpay();
     _activeCompleter = Completer<PaymentResult>();
 
+    bool hasCompletedBefore = false;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      hasCompletedBefore =
+          prefs.getBool('razorpay_first_purchase_done_$cleanEmail') ?? false;
+    } catch (_) {}
+
     final options = <String, dynamic>{
       'key': keyId,
       'amount': amountInPaise,
@@ -218,6 +226,7 @@ class RazorpayPaymentService {
       'theme': {
         'color': '#C4431D',
       },
+      'remember_customer': hasCompletedBefore,
       'retry': {
         'enabled': false,
       },
@@ -305,6 +314,13 @@ class RazorpayPaymentService {
       if (verifyRes.statusCode >= 200 &&
           verifyRes.statusCode < 300 &&
           data['success'] == true) {
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setBool(
+            'razorpay_first_purchase_done_$_activeEmail',
+            true,
+          );
+        } catch (_) {}
         final newToken = data['token']?.toString();
         if (newToken != null && newToken.isNotEmpty) {
           await TokenStorage.saveToken(newToken);

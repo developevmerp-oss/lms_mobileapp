@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../core/theme/app_colors.dart';
@@ -42,6 +43,14 @@ class MainNavigationScreen extends StatefulWidget {
     return state?._pushBottomBarHide();
   }
 
+  /// Switches the active bottom navigation tab when inside [MainNavigationScreen].
+  static bool switchTab(BuildContext context, int index) {
+    final state = context.findAncestorStateOfType<_MainNavigationScreenState>();
+    if (state == null) return false;
+    state._onBottomNavTapped(index);
+    return true;
+  }
+
   @override
   State<MainNavigationScreen> createState() => _MainNavigationScreenState();
 }
@@ -58,6 +67,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int _bottomBarHideCount = 0;
   double _lastScrollPixels = 0.0;
   Timer? _scrollStopTimer;
+  DateTime? _lastBackPressedAt;
 
   // =====================================
   // SCREENS
@@ -234,23 +244,39 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     final userEmail = user?.email ?? '';
     final avatarUrl = user?.avatarUrl ?? '';
 
-    final canSystemPop = !_hasNestedRoute && !_isDrawerOpen && _selectedIndex == 0;
-
     return PopScope(
-      canPop: canSystemPop,
+      canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
         if (_isDrawerOpen) {
           _closeDrawer();
           return;
         }
-        if (_hasNestedRoute) {
-          _nestedNavKey.currentState?.maybePop();
+        final nestedNav = _nestedNavKey.currentState;
+        if (nestedNav != null && nestedNav.canPop()) {
+          nestedNav.pop();
           return;
         }
         if (_selectedIndex != 0) {
           _onBottomNavTapped(0);
+          return;
         }
+        final now = DateTime.now();
+        if (_lastBackPressedAt != null &&
+            now.difference(_lastBackPressedAt!) < const Duration(seconds: 2)) {
+          SystemNavigator.pop();
+          return;
+        }
+        _lastBackPressedAt = now;
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(
+              behavior: SnackBarBehavior.floating,
+              duration: Duration(seconds: 2),
+              content: Text('Press back again to exit'),
+            ),
+          );
       },
       child: Scaffold(
         key: _scaffoldKey,

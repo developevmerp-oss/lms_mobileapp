@@ -19,6 +19,7 @@ import '../classes/classes_screen.dart';
 import '../common/app_shimmer.dart';
 import '../common/course_purchase_sheet.dart';
 import '../common/dashboard_shared_widgets.dart';
+import '../common/global_search_bar.dart';
 import '../common/tier_purchase_dialog.dart';
 import '../community/community_screen.dart';
 import '../community/win_status_viewer_screen.dart';
@@ -254,93 +255,32 @@ class _GeneralDashboardScreenState extends State<GeneralDashboardScreen> {
 
   Widget _buildTopSearchFilterBar(BuildContext context) {
     final hasFilter = _dashboardFilter != 'ALL';
-    return Row(
-      children: [
-        Expanded(
-          child: SizedBox(
-            height: 46,
-            child: TextField(
-              controller: _searchController,
-              textInputAction: TextInputAction.search,
-              onChanged: (v) => setState(() => _searchQuery = v.trim().toLowerCase()),
-              style: const TextStyle(
-                color: AppColors.textPrimary,
-                fontSize: 13.5,
-                fontWeight: FontWeight.w600,
-              ),
-              decoration: InputDecoration(
-                hintText: 'Search courses, plans...',
-                hintStyle: const TextStyle(
-                  color: AppColors.textMuted,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                ),
-                prefixIcon: const Icon(
-                  Icons.search_rounded,
-                  color: AppColors.textMuted,
-                  size: 20,
-                ),
-                suffixIcon: _searchQuery.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(
-                          Icons.close_rounded,
-                          size: 18,
-                          color: AppColors.textMuted,
-                        ),
-                        onPressed: () {
-                          _searchController.clear();
-                          setState(() => _searchQuery = '');
-                        },
-                      )
-                    : null,
-                filled: true,
-                fillColor: AppColors.inputBg,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 12,
-                ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: AppColors.border),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: AppColors.border),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(
-                    color: AppColors.primary,
-                    width: 1.4,
-                  ),
-                ),
-              ),
+    return GlobalSearchBar(
+      controller: _searchController,
+      hintText: 'Search courses, plans, modules...',
+      onQueryChanged: (v) =>
+          setState(() => _searchQuery = v.trim().toLowerCase()),
+      trailing: InkWell(
+        onTap: () => _showDashboardFilterSheet(context),
+        borderRadius: BorderRadius.circular(14),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          width: 46,
+          height: 46,
+          decoration: BoxDecoration(
+            color: hasFilter ? AppColors.primary : AppColors.inputBg,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: hasFilter ? AppColors.primary : AppColors.border,
             ),
           ),
-        ),
-        const SizedBox(width: 10),
-        InkWell(
-          onTap: () => _showDashboardFilterSheet(context),
-          borderRadius: BorderRadius.circular(14),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            width: 46,
-            height: 46,
-            decoration: BoxDecoration(
-              color: hasFilter ? AppColors.primary : AppColors.inputBg,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: hasFilter ? AppColors.primary : AppColors.border,
-              ),
-            ),
-            child: Icon(
-              Icons.tune_rounded,
-              size: 20,
-              color: hasFilter ? Colors.white : AppColors.textPrimary,
-            ),
+          child: Icon(
+            Icons.tune_rounded,
+            size: 20,
+            color: hasFilter ? Colors.white : AppColors.textPrimary,
           ),
         ),
-      ],
+      ),
     );
   }
 

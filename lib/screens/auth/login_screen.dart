@@ -101,7 +101,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 const SizedBox(height: 8),
                 const Text(
-                  'Select your backend connection mode or enter your PC IP address:',
+                  'Configure or verify the live production API server URL:',
                   style: TextStyle(fontSize: 13, color: AppColors.cocoa),
                 ),
                 const SizedBox(height: 16),
@@ -110,37 +110,11 @@ class _LoginScreenState extends State<LoginScreen> {
                   runSpacing: 8,
                   children: [
                     ActionChip(
-                      avatar: const Icon(Icons.usb, size: 16, color: AppColors.primary),
-                      label: const Text('USB (localhost:5000)', style: TextStyle(fontSize: 12)),
-                      backgroundColor: Endpoints.baseUrl.contains('localhost')
-                          ? AppColors.primary.withOpacity(0.15)
-                          : Colors.grey.shade100,
-                      onPressed: () {
-                        setModalState(() {
-                          customController.text = 'http://localhost:5000/api';
-                          testStatus = '';
-                        });
-                      },
-                    ),
-                    ActionChip(
-                      avatar: const Icon(Icons.wifi, size: 16, color: Colors.blue),
-                      label: const Text('Wi-Fi (192.168.1.3:5000)', style: TextStyle(fontSize: 12)),
-                      backgroundColor: Endpoints.baseUrl.contains('192.168.1.3')
-                          ? Colors.blue.withOpacity(0.15)
-                          : Colors.grey.shade100,
-                      onPressed: () {
-                        setModalState(() {
-                          customController.text = 'http://192.168.1.3:5000/api';
-                          testStatus = '';
-                        });
-                      },
-                    ),
-                    ActionChip(
                       avatar: const Icon(Icons.cloud_done_rounded, size: 16, color: Colors.purple),
                       label: const Text('Live Production', style: TextStyle(fontSize: 12)),
                       onPressed: () {
                         setModalState(() {
-                          customController.text = 'https://ravishingarthub.com/api';
+                          customController.text = 'https://www.ravishingarthub.com/api';
                           testStatus = '';
                         });
                       },
