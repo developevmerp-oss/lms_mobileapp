@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../core/theme/app_colors.dart';
@@ -24,6 +25,7 @@ import 'notifications/notifications_screen.dart';
 import 'profile/profile_screen.dart';
 
 import 'common/access_lock_dialog.dart';
+import 'common/app_snackbar.dart';
 import 'common/tier_purchase_dialog.dart';
 
 class MainNavigationScreen extends StatefulWidget {
@@ -42,6 +44,14 @@ class MainNavigationScreen extends StatefulWidget {
     return state?._pushBottomBarHide();
   }
 
+  /// Switches the active bottom navigation tab when inside [MainNavigationScreen].
+  static bool switchTab(BuildContext context, int index) {
+    final state = context.findAncestorStateOfType<_MainNavigationScreenState>();
+    if (state == null) return false;
+    state._onBottomNavTapped(index);
+    return true;
+  }
+
   @override
   State<MainNavigationScreen> createState() => _MainNavigationScreenState();
 }
@@ -58,6 +68,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int _bottomBarHideCount = 0;
   double _lastScrollPixels = 0.0;
   Timer? _scrollStopTimer;
+  DateTime? _lastBackPressedAt;
 
   // =====================================
   // SCREENS
@@ -149,6 +160,27 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     final studentLevelCode = LevelHelper.getLevelCode(effectiveLevel);
     final points = stats?.points ?? auth.user?.points ?? 0;
 
+    _scrollStopTimer?.cancel();
+    FocusManager.instance.primaryFocus?.unfocus();
+    if (!_isBottomBarVisible || _bottomBarHideCount != 0) {
+      setState(() {
+        _isBottomBarVisible = true;
+        _bottomBarHideCount = 0;
+      });
+    }
+
+    if (_hasNestedRoute) {
+      _nestedNavKey.currentState?.popUntil((route) => route.isFirst);
+    }
+
+    if (_selectedIndex != index) {
+      _selectedIndexNotifier.value = index;
+      setState(() {
+        _selectedIndex = index;
+        _lastScrollPixels = 0.0;
+      });
+    }
+
     if (index == 2 && !LevelHelper.isEventsAccessible(effectiveLevel)) {
       _showAccessLock(
         featureName: 'Live Classes',
@@ -157,28 +189,10 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         currentLevel: studentLevelCode,
         currentPoints: points,
         description:
-        'Live interactive coaching calls, weekly mentor Q&A, and attendance XP unlock with Silver Membership.',
+            'Live interactive coaching calls, weekly mentor Q&A, and attendance XP unlock with Silver Membership.',
         tier: 'L1',
       );
-      return;
     }
-
-    _scrollStopTimer?.cancel();
-    if (!_isBottomBarVisible) {
-      setState(() => _isBottomBarVisible = true);
-    }
-
-    if (_hasNestedRoute) {
-      _nestedNavKey.currentState?.popUntil((route) => route.isFirst);
-    }
-
-    if (_selectedIndex == index) return;
-
-    _selectedIndexNotifier.value = index;
-    setState(() {
-      _selectedIndex = index;
-      _lastScrollPixels = 0.0;
-    });
   }
 
   bool _handleScrollNotification(ScrollNotification notification) {
@@ -195,8 +209,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     try {
       return (notifications as Iterable).where((notification) {
         if (notification is Map) {
-          return notification['isRead'] != true &&
-              notification['read'] != true;
+          return notification['isRead'] != true && notification['read'] != true;
         }
         return false;
       }).length;
@@ -228,29 +241,43 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     final points = stats?.points ?? user?.points ?? 0;
 
     final unreadNotifsCount =
-    _getUnreadNotificationsCount(stats?.notifications);
+        _getUnreadNotificationsCount(stats?.notifications);
 
     final userName = user?.name ?? 'Art Student';
     final userEmail = user?.email ?? '';
     final avatarUrl = user?.avatarUrl ?? '';
 
-    final canSystemPop = !_hasNestedRoute && !_isDrawerOpen && _selectedIndex == 0;
-
     return PopScope(
-      canPop: canSystemPop,
+      canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
         if (_isDrawerOpen) {
           _closeDrawer();
           return;
         }
-        if (_hasNestedRoute) {
-          _nestedNavKey.currentState?.maybePop();
+        final nestedNav = _nestedNavKey.currentState;
+        if (nestedNav != null && nestedNav.canPop()) {
+          FocusManager.instance.primaryFocus?.unfocus();
+          nestedNav.maybePop();
           return;
         }
         if (_selectedIndex != 0) {
           _onBottomNavTapped(0);
+          return;
         }
+        final now = DateTime.now();
+        if (_lastBackPressedAt != null &&
+            now.difference(_lastBackPressedAt!) < const Duration(seconds: 2)) {
+          SystemNavigator.pop();
+          return;
+        }
+        _lastBackPressedAt = now;
+        AppSnackBar.show(
+          context,
+          message: 'Press back again to exit',
+          type: AppSnackBarType.info,
+          duration: const Duration(seconds: 2),
+        );
       },
       child: Scaffold(
         key: _scaffoldKey,
@@ -269,76 +296,76 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         appBar: _hasNestedRoute
             ? null
             : AppBar(
-          backgroundColor: Colors.white,
-          surfaceTintColor: Colors.transparent,
-          elevation: 0,
-          scrolledUnderElevation: 0,
-          toolbarHeight: Responsive.value(
-            context,
-            small: 62.0,
-            regular: 68.0,
-            large: 74.0,
-            tablet: 78.0,
-          ),
-          centerTitle: true,
-          automaticallyImplyLeading: false,
-          leadingWidth: Responsive.isSmallPhone(context) ? 48 : 56,
-          leading: Padding(
-            padding: EdgeInsets.only(
-              left: Responsive.isSmallPhone(context) ? 6 : 10,
-            ),
-            child: IconButton(
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(
-                minWidth: 44,
-                minHeight: 44,
-              ),
-              icon: Icon(
-                Icons.menu_rounded,
-                color: AppColors.textPrimary,
-                size: Responsive.isSmallPhone(context) ? 24 : 26,
-              ),
-              onPressed: () {
-                _scaffoldKey.currentState?.openDrawer();
-              },
-            ),
-          ),
-          title: Image.asset(
-            'assets/images/logo/ravishing_art_logo.png',
-            height: Responsive.value(
-              context,
-              small: 42.0,
-              regular: 48.0,
-              large: 52.0,
-              tablet: 56.0,
-            ),
-            fit: BoxFit.contain,
-            errorBuilder: (_, __, ___) {
-              return Text(
-                'Ravishing Art',
-                style: TextStyle(
-                  color: AppColors.textPrimary,
-                  fontSize: Responsive.sp(context, 18),
-                  fontWeight: FontWeight.w800,
+                backgroundColor: Colors.white,
+                surfaceTintColor: Colors.transparent,
+                elevation: 0,
+                scrolledUnderElevation: 0,
+                toolbarHeight: Responsive.value(
+                  context,
+                  small: 62.0,
+                  regular: 68.0,
+                  large: 74.0,
+                  tablet: 78.0,
                 ),
-              );
-            },
-          ),
-          actions: [
-            // NOTIFICATION BELL WITH BADGE
-            _HeaderBadgeIconButton(
-              icon: Icons.notifications_none_rounded,
-              iconSize: Responsive.isSmallPhone(context) ? 23 : 25,
-              badgeCount: unreadNotifsCount,
-              badgeColor: AppColors.brandBrown,
-              onTap: () {
-                _openScreen(const NotificationsScreen());
-              },
-            ),
+                centerTitle: true,
+                automaticallyImplyLeading: false,
+                leadingWidth: Responsive.isSmallPhone(context) ? 48 : 56,
+                leading: Padding(
+                  padding: EdgeInsets.only(
+                    left: Responsive.isSmallPhone(context) ? 6 : 10,
+                  ),
+                  child: IconButton(
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(
+                      minWidth: 44,
+                      minHeight: 44,
+                    ),
+                    icon: Icon(
+                      Icons.menu_rounded,
+                      color: AppColors.textPrimary,
+                      size: Responsive.isSmallPhone(context) ? 24 : 26,
+                    ),
+                    onPressed: () {
+                      _scaffoldKey.currentState?.openDrawer();
+                    },
+                  ),
+                ),
+                title: Image.asset(
+                  'assets/images/logo/ravishing_art_logo.png',
+                  height: Responsive.value(
+                    context,
+                    small: 42.0,
+                    regular: 48.0,
+                    large: 52.0,
+                    tablet: 56.0,
+                  ),
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) {
+                    return Text(
+                      'Ravishing Art',
+                      style: TextStyle(
+                        color: AppColors.textPrimary,
+                        fontSize: Responsive.sp(context, 18),
+                        fontWeight: FontWeight.w800,
+                      ),
+                    );
+                  },
+                ),
+                actions: [
+                  // NOTIFICATION BELL WITH BADGE
+                  _HeaderBadgeIconButton(
+                    icon: Icons.notifications_none_rounded,
+                    iconSize: Responsive.isSmallPhone(context) ? 23 : 25,
+                    badgeCount: unreadNotifsCount,
+                    badgeColor: AppColors.brandBrown,
+                    onTap: () {
+                      _openScreen(const NotificationsScreen());
+                    },
+                  ),
 
-            SizedBox(width: Responsive.isSmallPhone(context) ? 6 : 10),
-          ],
-        ),
+                  SizedBox(width: Responsive.isSmallPhone(context) ? 6 : 10),
+                ],
+              ),
 
         // =====================================
         // LEFT FLOATING DRAWER (REFERENCE UI)
@@ -779,8 +806,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   // =====================================
 
   Widget _buildAvatarFallback(String name) {
-    final initial =
-    name.trim().isNotEmpty ? name.trim()[0].toUpperCase() : 'S';
+    final initial = name.trim().isNotEmpty ? name.trim()[0].toUpperCase() : 'S';
 
     return Container(
       color: AppColors.primary,
@@ -872,9 +898,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     String? requiredLevel,
     required VoidCallback onTap,
   }) {
-    final color = isAccessible
-        ? Colors.white
-        : Colors.white.withValues(alpha: 0.60);
+    final color =
+        isAccessible ? Colors.white : Colors.white.withValues(alpha: 0.60);
     return ListTile(
       dense: true,
       visualDensity: const VisualDensity(vertical: -1),
@@ -1183,24 +1208,22 @@ class _ScrollHiddenBottomBar extends StatelessWidget {
                                         ),
                                     ],
                                   ),
-                                  const SizedBox(height: 3),
-                                  FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    child: Text(
-                                      tab.label,
-                                      maxLines: 1,
-                                      style: TextStyle(
-                                        color: isSelected
-                                            ? activeCircleColor
-                                            : inactiveIconColor,
-                                        fontSize: labelFontSize,
-                                        fontWeight: isSelected
-                                            ? FontWeight.w700
-                                            : FontWeight.w500,
-                                        letterSpacing: -0.1,
+                                  if (isSelected) ...[
+                                    const SizedBox(height: 3),
+                                    FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(
+                                        tab.label,
+                                        maxLines: 1,
+                                        style: TextStyle(
+                                          color: activeCircleColor,
+                                          fontSize: labelFontSize,
+                                          fontWeight: FontWeight.w700,
+                                          letterSpacing: -0.1,
+                                        ),
                                       ),
                                     ),
-                                  ),
+                                  ],
                                 ],
                               ),
                             ),
@@ -1243,7 +1266,8 @@ class _NestedRouteObserver extends NavigatorObserver {
   }
 
   @override
-  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) => _notify();
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      _notify();
 
   @override
   void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) => _notify();

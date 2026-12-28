@@ -1,7 +1,4 @@
 class Endpoints {
-  // Active base URL. Automatically resolves between Wi-Fi LAN IP, localhost,
-  // and emulator host depending on device connectivity.
-  // static String _baseUrl = 'http://192.168.1.4:5000/api';
   static String _baseUrl = 'https://www.ravishingarthub.com/api';
 
   static String get baseUrl => _baseUrl;
@@ -38,6 +35,8 @@ class Endpoints {
   static String get offers => '$_baseUrl/dashboard/offers';
   static String get badges => '$_baseUrl/dashboard/badges';
   static String get communityWins => '$_baseUrl/dashboard/community-wins';
+  static String get markNotificationsRead =>
+      '$_baseUrl/dashboard/notifications/mark-read';
 
   // Courses
   static String get courses => '$_baseUrl/courses';
@@ -77,6 +76,7 @@ class Endpoints {
   static String get myInstallments => '$_baseUrl/payments/my-installments';
 
   // Upload
+  static String get uploadImage => '$_baseUrl/upload/image';
   static String get uploadVideo => '$_baseUrl/upload/video';
 
   /// Normalizes any backend media reference (Map, relative path, localhost URL,

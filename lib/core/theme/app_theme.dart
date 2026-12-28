@@ -153,6 +153,20 @@ class AppTheme {
           borderSide: const BorderSide(color: AppColors.primary, width: 1.6),
         ),
       ),
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: AppColors.terracottaDark,
+        contentTextStyle: const TextStyle(
+          fontFamily: fontBody,
+          fontSize: 13.5,
+          fontWeight: FontWeight.w600,
+          color: AppColors.white,
+        ),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: const BorderSide(color: AppColors.badgeBorder, width: 0.9),
+        ),
+      ),
     );
   }
 }

@@ -204,7 +204,7 @@ class _LiveClassesScreenState extends State<LiveClassesScreen>
                   isReplay: false,
                   emptyTitle: 'No upcoming live classes or webinars',
                   emptySubtitle:
-                  'Pull down to refresh for newly scheduled sessions.',
+                  'Check back soon for newly scheduled sessions.',
                   onRefresh: classProvider.fetchClassesAndWebinars,
                 ),
                 _buildTabList(

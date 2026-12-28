@@ -359,7 +359,9 @@ class _ClassesScreenState extends State<ClassesScreen>
 
     return Scaffold(
       backgroundColor: AppColors.creamSoft,
-      body: Column(
+      body: SafeArea(
+        bottom: false,
+        child: Column(
         children: [
           Container(
             width: double.infinity,
@@ -462,6 +464,7 @@ class _ClassesScreenState extends State<ClassesScreen>
             ),
           ),
         ],
+      ),
       ),
     );
   }

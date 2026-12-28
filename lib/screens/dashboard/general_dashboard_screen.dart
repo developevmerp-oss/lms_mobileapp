@@ -19,6 +19,7 @@ import '../classes/classes_screen.dart';
 import '../common/app_shimmer.dart';
 import '../common/course_purchase_sheet.dart';
 import '../common/dashboard_shared_widgets.dart';
+import '../common/global_search_bar.dart';
 import '../common/tier_purchase_dialog.dart';
 import '../community/community_screen.dart';
 import '../community/win_status_viewer_screen.dart';
@@ -151,7 +152,7 @@ class _GeneralDashboardScreenState extends State<GeneralDashboardScreen> {
                   Row(
                     children: [
                       const Icon(
-                        Icons.tune_rounded,
+                        Icons.filter_alt_outlined,
                         color: AppColors.primary,
                         size: 20,
                       ),
@@ -167,7 +168,8 @@ class _GeneralDashboardScreenState extends State<GeneralDashboardScreen> {
                         ),
                       ),
                       TextButton(
-                        onPressed: () => setSheetState(() => tempFilter = 'ALL'),
+                        onPressed: () =>
+                            setSheetState(() => tempFilter = 'ALL'),
                         child: const Text(
                           'Reset',
                           style: TextStyle(
@@ -203,12 +205,14 @@ class _GeneralDashboardScreenState extends State<GeneralDashboardScreen> {
                         selectedColor: AppColors.primary,
                         backgroundColor: AppColors.inputBg,
                         labelStyle: TextStyle(
-                          color: selected ? Colors.white : AppColors.textPrimary,
+                          color:
+                              selected ? Colors.white : AppColors.textPrimary,
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
                         ),
                         side: BorderSide(
-                          color: selected ? AppColors.primary : AppColors.border,
+                          color:
+                              selected ? AppColors.primary : AppColors.border,
                         ),
                         onSelected: (_) =>
                             setSheetState(() => tempFilter = item.$1),
@@ -254,93 +258,32 @@ class _GeneralDashboardScreenState extends State<GeneralDashboardScreen> {
 
   Widget _buildTopSearchFilterBar(BuildContext context) {
     final hasFilter = _dashboardFilter != 'ALL';
-    return Row(
-      children: [
-        Expanded(
-          child: SizedBox(
-            height: 46,
-            child: TextField(
-              controller: _searchController,
-              textInputAction: TextInputAction.search,
-              onChanged: (v) => setState(() => _searchQuery = v.trim().toLowerCase()),
-              style: const TextStyle(
-                color: AppColors.textPrimary,
-                fontSize: 13.5,
-                fontWeight: FontWeight.w600,
-              ),
-              decoration: InputDecoration(
-                hintText: 'Search courses, plans...',
-                hintStyle: const TextStyle(
-                  color: AppColors.textMuted,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                ),
-                prefixIcon: const Icon(
-                  Icons.search_rounded,
-                  color: AppColors.textMuted,
-                  size: 20,
-                ),
-                suffixIcon: _searchQuery.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(
-                          Icons.close_rounded,
-                          size: 18,
-                          color: AppColors.textMuted,
-                        ),
-                        onPressed: () {
-                          _searchController.clear();
-                          setState(() => _searchQuery = '');
-                        },
-                      )
-                    : null,
-                filled: true,
-                fillColor: AppColors.inputBg,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 12,
-                ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: AppColors.border),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: AppColors.border),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(
-                    color: AppColors.primary,
-                    width: 1.4,
-                  ),
-                ),
-              ),
+    return GlobalSearchBar(
+      controller: _searchController,
+      hintText: 'Search courses, plans, modules...',
+      onQueryChanged: (v) =>
+          setState(() => _searchQuery = v.trim().toLowerCase()),
+      trailing: InkWell(
+        onTap: () => _showDashboardFilterSheet(context),
+        borderRadius: BorderRadius.circular(14),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          width: 46,
+          height: 46,
+          decoration: BoxDecoration(
+            color: hasFilter ? AppColors.primary : AppColors.inputBg,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: hasFilter ? AppColors.primary : AppColors.border,
             ),
           ),
-        ),
-        const SizedBox(width: 10),
-        InkWell(
-          onTap: () => _showDashboardFilterSheet(context),
-          borderRadius: BorderRadius.circular(14),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            width: 46,
-            height: 46,
-            decoration: BoxDecoration(
-              color: hasFilter ? AppColors.primary : AppColors.inputBg,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: hasFilter ? AppColors.primary : AppColors.border,
-              ),
-            ),
-            child: Icon(
-              Icons.tune_rounded,
-              size: 20,
-              color: hasFilter ? Colors.white : AppColors.textPrimary,
-            ),
+          child: Icon(
+            Icons.filter_alt_outlined,
+            size: 20,
+            color: hasFilter ? Colors.white : AppColors.textPrimary,
           ),
         ),
-      ],
+      ),
     );
   }
 
@@ -385,12 +328,12 @@ class _GeneralDashboardScreenState extends State<GeneralDashboardScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: isSelected ? AppColors.terracottaDark : AppColors.inputBg,
+                color:
+                    isSelected ? AppColors.terracottaDark : AppColors.inputBg,
                 borderRadius: BorderRadius.circular(999),
                 border: Border.all(
-                  color: isSelected
-                      ? AppColors.terracottaDark
-                      : AppColors.border,
+                  color:
+                      isSelected ? AppColors.terracottaDark : AppColors.border,
                 ),
               ),
               child: Text(
@@ -635,7 +578,7 @@ class _GeneralDashboardScreenState extends State<GeneralDashboardScreen> {
         .where((t) => LevelHelper.getLevelCode(t.code) == 'L0')
         .firstOrNull;
     final l0Price =
-    (l0Tier != null && l0Tier.price.isNotEmpty) ? l0Tier.price : '₹499';
+        (l0Tier != null && l0Tier.price.isNotEmpty) ? l0Tier.price : '₹499';
 
     final allCourses = courseProvider.courses;
     final categoryFilteredCourses = allCourses.where((c) {
@@ -646,8 +589,10 @@ class _GeneralDashboardScreenState extends State<GeneralDashboardScreen> {
       }
       if (_selectedCategory == 'ALL') return true;
       final lvl = (c.levelCode ?? '').trim().toUpperCase();
-      final isStandalone =
-          lvl.isEmpty || lvl == 'NONE' || lvl == 'STANDALONE' || lvl == 'INDIVIDUAL';
+      final isStandalone = lvl.isEmpty ||
+          lvl == 'NONE' ||
+          lvl == 'STANDALONE' ||
+          lvl == 'INDIVIDUAL';
       if (_selectedCategory == 'INDIVIDUAL') return isStandalone;
       if (isStandalone) return false;
       return LevelHelper.getLevelCode(lvl) == _selectedCategory;
@@ -669,10 +614,8 @@ class _GeneralDashboardScreenState extends State<GeneralDashboardScreen> {
                 c.description.toLowerCase().contains(_searchQuery);
           }).toList();
 
-    final apiLeaderboard = statsProvider.leaderboardPreview
-        .whereType()
-        .take(5)
-        .toList();
+    final apiLeaderboard =
+        statsProvider.leaderboardPreview.whereType().take(5).toList();
 
     final List<CommunityWin> feedItems = communityProvider.wins.isNotEmpty
         ? communityProvider.wins
@@ -793,435 +736,477 @@ class _GeneralDashboardScreenState extends State<GeneralDashboardScreen> {
                 },
               ),
             ] else ...[
-            if (_dashboardFilter == 'ALL') ...[
-            // 1. Top Hero Banner
-            _AnimatedSection(
-              index: 0,
-              child: Column(
-                children: [
-                  Listener(
-                    onPointerDown: (_) => _isDraggingHero = true,
-                    onPointerUp: (_) {
-                      _isDraggingHero = false;
-                      _startAutoSlide();
-                    },
-                    onPointerCancel: (_) {
-                      _isDraggingHero = false;
-                      _startAutoSlide();
-                    },
-                    child: SizedBox(
-                      height: 186,
-                      child: PageView.builder(
-                        controller: _heroController,
-                        physics: const BouncingScrollPhysics(),
-                        itemCount: heroSlides.length,
-                        onPageChanged: (idx) {
-                          if (mounted) setState(() => _currentSlide = idx);
+              if (_dashboardFilter == 'ALL') ...[
+                // 1. Top Hero Banner
+                _AnimatedSection(
+                  index: 0,
+                  child: Column(
+                    children: [
+                      Listener(
+                        onPointerDown: (_) => _isDraggingHero = true,
+                        onPointerUp: (_) {
+                          _isDraggingHero = false;
+                          _startAutoSlide();
                         },
-                        itemBuilder: (context, idx) {
-                          final slide = heroSlides[idx];
-                          return Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 2),
-                            child: _PressBounceCard(
-                              onTap: slide.onTap,
-                              borderRadius: BorderRadius.circular(18),
-                              child: Container(
-                                clipBehavior: Clip.antiAlias,
-                                decoration: BoxDecoration(
-                                  gradient: const LinearGradient(
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                    colors: [
-                                      Color(0xFF6B7370),
-                                      Color(0xFF8C9491),
-                                    ],
-                                  ),
+                        onPointerCancel: (_) {
+                          _isDraggingHero = false;
+                          _startAutoSlide();
+                        },
+                        child: SizedBox(
+                          height: 186,
+                          child: PageView.builder(
+                            controller: _heroController,
+                            physics: const BouncingScrollPhysics(),
+                            itemCount: heroSlides.length,
+                            onPageChanged: (idx) {
+                              if (mounted) setState(() => _currentSlide = idx);
+                            },
+                            itemBuilder: (context, idx) {
+                              final slide = heroSlides[idx];
+                              return Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 2),
+                                child: _PressBounceCard(
+                                  onTap: slide.onTap,
                                   borderRadius: BorderRadius.circular(18),
-                                ),
-                                child: Stack(
-                                  fit: StackFit.expand,
-                                  children: [
-                                    if (slide.imageUrl.isNotEmpty)
-                                      _buildCoverImage(
-                                        imageUrl: slide.imageUrl,
-                                        fallbackLabel: slide.title,
+                                  child: Container(
+                                    clipBehavior: Clip.antiAlias,
+                                    decoration: BoxDecoration(
+                                      gradient: const LinearGradient(
+                                        begin: Alignment.topLeft,
+                                        end: Alignment.bottomRight,
+                                        colors: [
+                                          Color(0xFF6B7370),
+                                          Color(0xFF8C9491),
+                                        ],
                                       ),
-                                    DecoratedBox(
-                                      decoration: BoxDecoration(
-                                        gradient: LinearGradient(
-                                          begin: Alignment.centerLeft,
-                                          end: Alignment.centerRight,
-                                          colors: [
-                                            const Color(0xFF3B4240)
-                                                .withValues(alpha: 0.78),
-                                            const Color(0xFF3B4240)
-                                                .withValues(alpha: 0.35),
-                                            Colors.transparent,
-                                          ],
-                                        ),
-                                      ),
+                                      borderRadius: BorderRadius.circular(18),
                                     ),
-                                    Padding(
-                                      padding: const EdgeInsets.fromLTRB(
-                                        20,
-                                        18,
-                                        20,
-                                        18,
-                                      ),
-                                      child: FractionallySizedBox(
-                                        alignment: Alignment.centerLeft,
-                                        widthFactor: 0.74,
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.spaceBetween,
-                                          children: [
-                                            Column(
+                                    child: Stack(
+                                      fit: StackFit.expand,
+                                      children: [
+                                        if (slide.imageUrl.isNotEmpty)
+                                          _buildCoverImage(
+                                            imageUrl: slide.imageUrl,
+                                            fallbackLabel: slide.title,
+                                          ),
+                                        DecoratedBox(
+                                          decoration: BoxDecoration(
+                                            gradient: LinearGradient(
+                                              begin: Alignment.centerLeft,
+                                              end: Alignment.centerRight,
+                                              colors: [
+                                                const Color(0xFF3B4240)
+                                                    .withValues(alpha: 0.78),
+                                                const Color(0xFF3B4240)
+                                                    .withValues(alpha: 0.35),
+                                                Colors.transparent,
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                        Padding(
+                                          padding: const EdgeInsets.fromLTRB(
+                                            20,
+                                            18,
+                                            20,
+                                            18,
+                                          ),
+                                          child: FractionallySizedBox(
+                                            alignment: Alignment.centerLeft,
+                                            widthFactor: 0.74,
+                                            child: Column(
                                               crossAxisAlignment:
                                                   CrossAxisAlignment.start,
-                                              mainAxisSize: MainAxisSize.min,
+                                              mainAxisAlignment:
+                                                  MainAxisAlignment
+                                                      .spaceBetween,
                                               children: [
-                                                Text(
-                                                  slide.title,
-                                                  maxLines: 2,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                  style: const TextStyle(
-                                                    fontFamily:
-                                                        AppTheme.fontDisplay,
-                                                    color: Colors.white,
-                                                    fontSize: 20,
-                                                    fontWeight: FontWeight.w800,
-                                                    height: 1.15,
-                                                  ),
-                                                ),
-                                                const SizedBox(height: 6),
-                                                Text(
-                                                  slide.subtitle,
-                                                  maxLines: 2,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                  style: TextStyle(
-                                                    color: Colors.white
-                                                        .withValues(
-                                                      alpha: 0.88,
+                                                Column(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  mainAxisSize:
+                                                      MainAxisSize.min,
+                                                  children: [
+                                                    Text(
+                                                      slide.title,
+                                                      maxLines: 2,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                      style: const TextStyle(
+                                                        fontFamily: AppTheme
+                                                            .fontDisplay,
+                                                        color: Colors.white,
+                                                        fontSize: 20,
+                                                        fontWeight:
+                                                            FontWeight.w800,
+                                                        height: 1.15,
+                                                      ),
                                                     ),
-                                                    fontSize: 12,
-                                                    height: 1.35,
+                                                    const SizedBox(height: 6),
+                                                    Text(
+                                                      slide.subtitle,
+                                                      maxLines: 2,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                      style: TextStyle(
+                                                        color: Colors.white
+                                                            .withValues(
+                                                          alpha: 0.88,
+                                                        ),
+                                                        fontSize: 12,
+                                                        height: 1.35,
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                                Container(
+                                                  padding: const EdgeInsets
+                                                      .symmetric(
+                                                    horizontal: 16,
+                                                    vertical: 9,
+                                                  ),
+                                                  decoration: BoxDecoration(
+                                                    color: Colors.white,
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                            999),
+                                                  ),
+                                                  child: Row(
+                                                    mainAxisSize:
+                                                        MainAxisSize.min,
+                                                    children: [
+                                                      Text(
+                                                        slide.cta,
+                                                        style: const TextStyle(
+                                                          color: AppColors
+                                                              .textPrimary,
+                                                          fontWeight:
+                                                              FontWeight.w800,
+                                                          fontSize: 12,
+                                                        ),
+                                                      ),
+                                                      const SizedBox(width: 6),
+                                                      const Icon(
+                                                        Icons
+                                                            .arrow_forward_rounded,
+                                                        size: 14,
+                                                        color: AppColors
+                                                            .textPrimary,
+                                                      ),
+                                                    ],
                                                   ),
                                                 ),
                                               ],
                                             ),
-                                            Container(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                horizontal: 16,
-                                                vertical: 9,
-                                              ),
-                                              decoration: BoxDecoration(
-                                                color: Colors.white,
-                                                borderRadius:
-                                                    BorderRadius.circular(999),
-                                              ),
-                                              child: Row(
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  Text(
-                                                    slide.cta,
-                                                    style: const TextStyle(
-                                                      color:
-                                                          AppColors.textPrimary,
-                                                      fontWeight:
-                                                          FontWeight.w800,
-                                                      fontSize: 12,
-                                                    ),
-                                                  ),
-                                                  const SizedBox(width: 6),
-                                                  const Icon(
-                                                    Icons.arrow_forward_rounded,
-                                                    size: 14,
-                                                    color:
-                                                        AppColors.textPrimary,
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                          ],
+                                          ),
                                         ),
-                                      ),
+                                      ],
                                     ),
-                                  ],
+                                  ),
                                 ),
+                              );
+                            },
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: List.generate(heroSlides.length, (i) {
+                          final active = i == _currentSlide;
+                          return GestureDetector(
+                            onTap: () {
+                              _heroController.animateToPage(
+                                i,
+                                duration: const Duration(milliseconds: 350),
+                                curve: Curves.easeOutCubic,
+                              );
+                              _startAutoSlide();
+                            },
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 240),
+                              curve: Curves.easeOutCubic,
+                              margin:
+                                  const EdgeInsets.symmetric(horizontal: 3.5),
+                              width: active ? 7 : 5.5,
+                              height: active ? 7 : 5.5,
+                              decoration: BoxDecoration(
+                                color: active
+                                    ? AppColors.textPrimary
+                                    : AppColors.inputBorder,
+                                shape: BoxShape.circle,
                               ),
                             ),
                           );
-                        },
+                        }),
                       ),
-                    ),
+                    ],
                   ),
-                  const SizedBox(height: 10),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: List.generate(heroSlides.length, (i) {
-                      final active = i == _currentSlide;
-                      return GestureDetector(
-                        onTap: () {
-                          _heroController.animateToPage(
-                            i,
-                            duration: const Duration(milliseconds: 350),
-                            curve: Curves.easeOutCubic,
-                          );
-                          _startAutoSlide();
-                        },
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 240),
-                          curve: Curves.easeOutCubic,
-                          margin: const EdgeInsets.symmetric(horizontal: 3.5),
-                          width: active ? 7 : 5.5,
-                          height: active ? 7 : 5.5,
+                ),
+                const SizedBox(height: 20),
+
+                // 2. Community Stories Block (right after Hero Slider)
+                _buildCommunityFeedSection(communityProvider, feedItems),
+                const SizedBox(height: 18),
+                OfferBannerCard(
+                  offer: statsProvider.latestActiveOffer,
+                  defaultTier: statsProvider.defaultTierCode,
+                  bottomSpacing: 20,
+                  onClaim: (tier) => openUnlock(tier),
+                ),
+
+                // 3. Student Leaderboard
+                _AnimatedSection(
+                  index: 2,
+                  child: LeaderboardChartCard(
+                    apiLeaderboard: apiLeaderboard,
+                    actionLabel: 'Top Artists',
+                    onActionTap: () => openUnlock(),
+                  ),
+                ),
+                const SizedBox(height: 20),
+              ],
+
+              // 4. Courses (filtered to selected section only when filter active)
+              _AnimatedSection(
+                index: 4,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (_dashboardFilter != 'INDIVIDUAL') ...[
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.card_membership_rounded,
+                            color: AppColors.primary,
+                            size: 19,
+                          ),
+                          const SizedBox(width: 8),
+                          const Expanded(
+                            child: Text(
+                              'Membership Tiers',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontFamily: AppTheme.fontDisplay,
+                                color: AppColors.textPrimary,
+                                fontSize: 17,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                          if (_dashboardFilter == 'MEMBERSHIP')
+                            TextButton.icon(
+                              onPressed: () =>
+                                  setState(() => _dashboardFilter = 'ALL'),
+                              icon: const Icon(Icons.close_rounded, size: 16),
+                              label: const Text('Clear'),
+                              style: TextButton.styleFrom(
+                                foregroundColor: AppColors.primary,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 4,
+                                ),
+                              ),
+                            ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.accentPeach,
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(color: AppColors.badgeBorder),
+                            ),
+                            child: Text(
+                              '${publishedTiers.length}',
+                              style: const TextStyle(
+                                color: AppColors.primary,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      if (publishedTiers.isEmpty)
+                        Container(
+                          padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(
-                            color: active
-                                ? AppColors.textPrimary
-                                : AppColors.inputBorder,
-                            shape: BoxShape.circle,
+                            color: AppColors.cardSurface,
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(color: AppColors.border),
+                          ),
+                          child: const Center(
+                            child: Text(
+                              'No membership tiers available yet.',
+                              style: TextStyle(
+                                color: AppColors.textMuted,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        )
+                      else
+                        SizedBox(
+                          height: 204,
+                          child: ListView.separated(
+                            scrollDirection: Axis.horizontal,
+                            physics: const BouncingScrollPhysics(),
+                            itemCount: publishedTiers.length,
+                            separatorBuilder: (_, __) =>
+                                const SizedBox(width: 14),
+                            itemBuilder: (context, idx) {
+                              final tier = publishedTiers[idx];
+                              final tierCourses = allCourses.where((c) {
+                                return LevelHelper.getLevelCode(c.levelCode) ==
+                                    LevelHelper.getLevelCode(tier.code);
+                              }).toList();
+                              final coverCourse = tierCourses.firstWhere(
+                                (c) => _resolveImageUrl(c.displayImageUrl)
+                                    .isNotEmpty,
+                                orElse: () => Course(
+                                  id: '',
+                                  title: tier.name,
+                                  description: '',
+                                ),
+                              );
+                              return _AnimatedHorizontalItem(
+                                index: idx,
+                                child: _buildMembershipCard(
+                                  tier: tier,
+                                  coverImageUrl: _resolveImageUrl(
+                                      coverCourse.displayImageUrl),
+                                  moduleCount: tierCourses.length,
+                                  onUnlock: () => openUnlock(tier.code),
+                                ),
+                              );
+                            },
                           ),
                         ),
-                      );
-                    }),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 20),
-
-            // 2. Community Stories Block (right after Hero Slider)
-            _buildCommunityFeedSection(communityProvider, feedItems),
-            const SizedBox(height: 18),
-            OfferBannerCard(
-              offer: statsProvider.latestActiveOffer,
-              defaultTier: statsProvider.defaultTierCode,
-              bottomSpacing: 20,
-              onClaim: (tier) => openUnlock(tier),
-            ),
-
-            // 3. Student Leaderboard
-            _AnimatedSection(
-              index: 2,
-              child: LeaderboardChartCard(
-                apiLeaderboard: apiLeaderboard,
-                actionLabel: 'Top Artists',
-                onActionTap: () => openUnlock(),
-              ),
-            ),
-            const SizedBox(height: 20),
-            ],
-
-            // 4. Courses (Membership Tiers first, Individual Courses last)
-            _AnimatedSection(
-              index: 4,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.card_membership_rounded,
-                        color: AppColors.primary,
-                        size: 19,
-                      ),
-                      const SizedBox(width: 8),
-                      const Expanded(
-                        child: Text(
-                          'Membership Tiers',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontFamily: AppTheme.fontDisplay,
-                            color: AppColors.textPrimary,
-                            fontSize: 17,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.accentPeach,
-                          borderRadius: BorderRadius.circular(999),
-                          border: Border.all(color: AppColors.badgeBorder),
-                        ),
-                        child: Text(
-                          '${publishedTiers.length}',
-                          style: const TextStyle(
-                            color: AppColors.primary,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
                     ],
-                  ),
-                  const SizedBox(height: 12),
-                  if (publishedTiers.isEmpty)
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: AppColors.cardSurface,
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: AppColors.border),
-
-                      ),
-                      child: const Center(
-                        child: Text(
-                          'Pull to refresh.',
-                          style: TextStyle(
-                            color: AppColors.textMuted,
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    )
-                  else
-                    SizedBox(
-                      height: 204,
-                      child: ListView.separated(
-                        scrollDirection: Axis.horizontal,
-                        physics: const BouncingScrollPhysics(),
-                        itemCount: publishedTiers.length,
-                        separatorBuilder: (_, __) => const SizedBox(width: 14),
-                        itemBuilder: (context, idx) {
-                          final tier = publishedTiers[idx];
-                          final tierCourses = allCourses.where((c) {
-                            return LevelHelper.getLevelCode(c.levelCode) ==
-                                LevelHelper.getLevelCode(tier.code);
-                          }).toList();
-                          final coverCourse = tierCourses.firstWhere(
-                                (c) => _resolveImageUrl(c.displayImageUrl).isNotEmpty,
-                            orElse: () => Course(
-                              id: '',
-                              title: tier.name,
-                              description: '',
-                            ),
-                          );
-                          return _AnimatedHorizontalItem(
-                            index: idx,
-                            child: _buildMembershipCard(
-                              tier: tier,
-                              coverImageUrl:
-                                  _resolveImageUrl(coverCourse.displayImageUrl),
-                              moduleCount: tierCourses.length,
-                              onUnlock: () => openUnlock(tier.code),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                  const SizedBox(height: 20),
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.auto_stories_rounded,
-                        color: AppColors.primary,
-                        size: 19,
-                      ),
-                      const SizedBox(width: 8),
-                      const Expanded(
-                        child: Text(
-                          'Individual Courses',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontFamily: AppTheme.fontDisplay,
-                            color: AppColors.textPrimary,
-                            fontSize: 17,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.accentPeach,
-                          borderRadius: BorderRadius.circular(999),
-                          border: Border.all(color: AppColors.badgeBorder),
-                        ),
-                        child: Text(
-                          '${individualCourses.length}',
-                          style: const TextStyle(
+                    if (_dashboardFilter == 'ALL') const SizedBox(height: 20),
+                    if (_dashboardFilter != 'MEMBERSHIP') ...[
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.auto_stories_rounded,
                             color: AppColors.primary,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
+                            size: 19,
                           ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  if (individualCourses.isEmpty)
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: AppColors.cardSurface,
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: AppColors.border),
-                      ),
-                      child: const Center(
-                        child: Text(
-                          'Pull to refresh.',
-                          style: TextStyle(
-                            color: AppColors.textMuted,
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    )
-                  else
-                    SizedBox(
-                      height: 204,
-                      child: ListView.separated(
-                        scrollDirection: Axis.horizontal,
-                        physics: const BouncingScrollPhysics(),
-                        itemCount: individualCourses.length,
-                        separatorBuilder: (_, __) => const SizedBox(width: 14),
-                        itemBuilder: (context, idx) {
-                          final course = individualCourses[idx];
-                          return _AnimatedHorizontalItem(
-                            index: idx,
-                            child: _buildIndividualCourseCard(
-                              course: course,
-                              onTap: () {
-                                final lvl = (course.levelCode ?? '')
-                                    .trim()
-                                    .toUpperCase();
-                                if (lvl.isEmpty ||
-                                    lvl == 'NONE' ||
-                                    lvl == 'STANDALONE') {
-                                  CoursePurchaseSheet.show(
-                                    context,
-                                    course: course,
-                                    tiers: liveTiers,
-                                  );
-                                } else {
-                                  openUnlock(lvl);
-                                }
-                              },
+                          const SizedBox(width: 8),
+                          const Expanded(
+                            child: Text(
+                              'Individual Courses',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontFamily: AppTheme.fontDisplay,
+                                color: AppColors.textPrimary,
+                                fontSize: 17,
+                                fontWeight: FontWeight.w800,
+                              ),
                             ),
-                          );
-                        },
+                          ),
+                          if (_dashboardFilter == 'INDIVIDUAL')
+                            TextButton.icon(
+                              onPressed: () =>
+                                  setState(() => _dashboardFilter = 'ALL'),
+                              icon: const Icon(Icons.close_rounded, size: 16),
+                              label: const Text('Clear'),
+                              style: TextButton.styleFrom(
+                                foregroundColor: AppColors.primary,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 4,
+                                ),
+                              ),
+                            ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.accentPeach,
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(color: AppColors.badgeBorder),
+                            ),
+                            child: Text(
+                              '${individualCourses.length}',
+                              style: const TextStyle(
+                                color: AppColors.primary,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
-                ],
+                      const SizedBox(height: 12),
+                      if (individualCourses.isEmpty)
+                        Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: AppColors.cardSurface,
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(color: AppColors.border),
+                          ),
+                          child: const Center(
+                            child: Text(
+                              'No individual courses available yet.',
+                              style: TextStyle(
+                                color: AppColors.textMuted,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        )
+                      else
+                        SizedBox(
+                          height: 204,
+                          child: ListView.separated(
+                            scrollDirection: Axis.horizontal,
+                            physics: const BouncingScrollPhysics(),
+                            itemCount: individualCourses.length,
+                            separatorBuilder: (_, __) =>
+                                const SizedBox(width: 14),
+                            itemBuilder: (context, idx) {
+                              final course = individualCourses[idx];
+                              return _AnimatedHorizontalItem(
+                                index: idx,
+                                child: _buildIndividualCourseCard(
+                                  course: course,
+                                  onTap: () {
+                                    final lvl = (course.levelCode ?? '')
+                                        .trim()
+                                        .toUpperCase();
+                                    if (lvl.isEmpty ||
+                                        lvl == 'NONE' ||
+                                        lvl == 'STANDALONE') {
+                                      CoursePurchaseSheet.show(
+                                        context,
+                                        course: course,
+                                        tiers: liveTiers,
+                                      );
+                                    } else {
+                                      openUnlock(lvl);
+                                    }
+                                  },
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                    ],
+                  ],
+                ),
               ),
-            ),
             ],
           ],
         ),
@@ -1265,42 +1250,42 @@ class _GeneralDashboardScreenState extends State<GeneralDashboardScreen> {
         fit: BoxFit.cover,
         loadingBuilder: (context, child, progress) {
           if (progress == null) return child;
-            return Container(
-              color: const Color(0xFFE7D7C4),
-              alignment: Alignment.center,
-              child: const SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: AppColors.terracottaDark,
-                ),
-              ),
-            );
-          },
-          errorBuilder: (_, error, ___) {
-            debugPrint('[OfferBanner] Image load failed ($imageUrl): $error');
-            return Container(
-              color: const Color(0xFFE7D7C4),
-              alignment: Alignment.center,
-              child: const Icon(
-                Icons.local_offer_rounded,
+          return Container(
+            color: const Color(0xFFE7D7C4),
+            alignment: Alignment.center,
+            child: const SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
                 color: AppColors.terracottaDark,
-                size: 34,
               ),
-            );
-          },
-        );
-      }
+            ),
+          );
+        },
+        errorBuilder: (_, error, ___) {
+          debugPrint('[OfferBanner] Image load failed ($imageUrl): $error');
+          return Container(
+            color: const Color(0xFFE7D7C4),
+            alignment: Alignment.center,
+            child: const Icon(
+              Icons.local_offer_rounded,
+              color: AppColors.terracottaDark,
+              size: 34,
+            ),
+          );
+        },
+      );
+    }
 
-      final bool hasImage = offerImageWidget != null;
+    final bool hasImage = offerImageWidget != null;
 
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 20),
-        child: GestureDetector(
-          onTap: () => onClaim(targetTier),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(20),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 20),
+      child: GestureDetector(
+        onTap: () => onClaim(targetTier),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(20),
           child: Container(
             constraints: const BoxConstraints(minHeight: 148),
             decoration: BoxDecoration(
@@ -1602,7 +1587,7 @@ class _GeneralDashboardScreenState extends State<GeneralDashboardScreen> {
               ),
               child: const Center(
                 child: Text(
-                  'No community stories yet. Pull to refresh.',
+                  'No community stories yet.',
                   style: TextStyle(
                     color: AppColors.textMuted,
                     fontSize: 12.5,
@@ -1973,9 +1958,9 @@ class _GeneralDashboardScreenState extends State<GeneralDashboardScreen> {
   }
 
   Widget _buildEditorialCoverFallback(
-      String label, {
-        bool compact = false,
-      }) {
+    String label, {
+    bool compact = false,
+  }) {
     return Container(
       padding: EdgeInsets.symmetric(
         horizontal: 14,
@@ -2268,8 +2253,7 @@ class _GeneralDashboardScreenState extends State<GeneralDashboardScreen> {
             .join()
         : 'A';
     final rawXp = row['points'] ?? row['xp'] ?? row['xpPoints'] ?? 0;
-    final xpInt =
-        rawXp is int ? rawXp : int.tryParse(rawXp.toString()) ?? 0;
+    final xpInt = rawXp is int ? rawXp : int.tryParse(rawXp.toString()) ?? 0;
     final rawLevel =
         (row['membershipLevel'] ?? row['level'] ?? '').toString().trim();
 
@@ -2549,15 +2533,15 @@ class _PressBounceCardState extends State<_PressBounceCard> {
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
       onTapDown:
-      widget.onTap != null ? (_) => setState(() => _pressed = true) : null,
+          widget.onTap != null ? (_) => setState(() => _pressed = true) : null,
       onTapUp: widget.onTap != null
           ? (_) {
-        setState(() => _pressed = false);
-        widget.onTap?.call();
-      }
+              setState(() => _pressed = false);
+              widget.onTap?.call();
+            }
           : null,
       onTapCancel:
-      widget.onTap != null ? () => setState(() => _pressed = false) : null,
+          widget.onTap != null ? () => setState(() => _pressed = false) : null,
       child: AnimatedScale(
         scale: _pressed ? 0.96 : 1.0,
         duration: const Duration(milliseconds: 120),

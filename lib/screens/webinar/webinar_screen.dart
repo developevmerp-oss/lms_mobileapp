@@ -150,9 +150,6 @@ class _WebinarScreenState extends State<WebinarScreen> {
     }
 
     try {
-      if (forceHostRefresh) {
-        await ApiClient.resolveWorkingHost(forceRefresh: true);
-      }
       final res = await ApiClient.get(Endpoints.webinarEvents);
       if (res.statusCode == 200) {
         final data = jsonDecode(res.body);
@@ -368,7 +365,7 @@ class _WebinarScreenState extends State<WebinarScreen> {
                                   ),
                                   const SizedBox(height: 6),
                                   const Text(
-                                    'Pull down to refresh when new sessions are scheduled.',
+                                    'Check back soon when new sessions are scheduled.',
                                     style: TextStyle(
                                       color: AppColors.textMuted,
                                       fontSize: 12.5,

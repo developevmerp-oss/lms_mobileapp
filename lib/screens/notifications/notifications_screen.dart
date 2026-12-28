@@ -4,8 +4,22 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/responsive.dart';
 import '../../providers/stats_provider.dart';
 
-class NotificationsScreen extends StatelessWidget {
+class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
+
+  @override
+  State<NotificationsScreen> createState() => _NotificationsScreenState();
+}
+
+class _NotificationsScreenState extends State<NotificationsScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      context.read<StatsProvider>().markAllNotificationsRead();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -153,7 +167,7 @@ class NotificationsScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 8),
                         const Text(
-                          'No announcements or broadcasts yet.\nPull down to refresh for new studio updates.',
+                          'No announcements or broadcasts yet.',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             color: AppColors.textMuted,

@@ -81,54 +81,58 @@ class _TasksDeskScreenState extends State<TasksDeskScreen> {
         child: taskProvider.isLoading
             ? const ShimmerListSkeleton(showSquareThumb: false)
             : assignments.isEmpty
-            ? ListView(
-          children: const [
-            SizedBox(height: 140),
-            Center(
-              child: Padding(
-                padding: EdgeInsets.all(24.0),
-                child: Column(
-                  children: [
-                    Icon(Icons.palette_outlined, size: 42, color: AppTheme.textMuted),
-                    SizedBox(height: 12),
-                    Text(
-                      'No Artwork Tasks Yet',
-                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-                    ),
-                    SizedBox(height: 4),
-                    Text(
-                      'Pull down to refresh for new homework & review assignments.',
-                      style: TextStyle(fontSize: 12, color: AppTheme.textMuted),
-                      textAlign: TextAlign.center,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        )
-            : ListView.builder(
-          padding: Responsive.pagePadding(context, top: 8),
-          itemCount: filtered.length + 2,
-          itemBuilder: (context, index) {
-            if (index == 0) {
-              return _ReviewProgressHeader(
-                approvedCount: approvedCount,
-                totalCount: assignments.length,
-                totalXp: totalXp,
-              );
-            }
-            if (index == 1) {
-              return _ReviewFilterChips(
-                selected: _selectedFilter,
-                onChanged: (filter) => setState(() => _selectedFilter = filter),
-              );
-            }
+                ? ListView(
+                    children: const [
+                      SizedBox(height: 140),
+                      Center(
+                        child: Padding(
+                          padding: EdgeInsets.all(24.0),
+                          child: Column(
+                            children: [
+                              Icon(Icons.palette_outlined,
+                                  size: 42, color: AppTheme.textMuted),
+                              SizedBox(height: 12),
+                              Text(
+                                'No Artwork Tasks Yet',
+                                style: TextStyle(
+                                    fontSize: 15, fontWeight: FontWeight.w700),
+                              ),
+                              SizedBox(height: 4),
+                              Text(
+                                'Check back soon for new homework & review assignments.',
+                                style: TextStyle(
+                                    fontSize: 12, color: AppTheme.textMuted),
+                                textAlign: TextAlign.center,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  )
+                : ListView.builder(
+                    padding: Responsive.pagePadding(context, top: 8),
+                    itemCount: filtered.length + 2,
+                    itemBuilder: (context, index) {
+                      if (index == 0) {
+                        return _ReviewProgressHeader(
+                          approvedCount: approvedCount,
+                          totalCount: assignments.length,
+                          totalXp: totalXp,
+                        );
+                      }
+                      if (index == 1) {
+                        return _ReviewFilterChips(
+                          selected: _selectedFilter,
+                          onChanged: (filter) =>
+                              setState(() => _selectedFilter = filter),
+                        );
+                      }
 
-            final task = filtered[index - 2];
-            return _buildAssignmentCard(context, task);
-          },
-        ),
+                      final task = filtered[index - 2];
+                      return _buildAssignmentCard(context, task);
+                    },
+                  ),
       ),
     );
   }
@@ -156,7 +160,8 @@ class _TasksDeskScreenState extends State<TasksDeskScreen> {
       }
     }
 
-    final hasFeedback = sub?.feedbackNotes != null && sub!.feedbackNotes!.trim().isNotEmpty;
+    final hasFeedback =
+        sub?.feedbackNotes != null && sub!.feedbackNotes!.trim().isNotEmpty;
     final hasSubmitted = sub != null;
 
     return Container(
@@ -191,11 +196,13 @@ class _TasksDeskScreenState extends State<TasksDeskScreen> {
                       children: [
                         Flexible(
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 5),
                             decoration: BoxDecoration(
                               color: statusColor.withValues(alpha: 0.14),
                               borderRadius: BorderRadius.circular(9),
-                              border: Border.all(color: statusColor.withValues(alpha: 0.3)),
+                              border: Border.all(
+                                  color: statusColor.withValues(alpha: 0.3)),
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
@@ -219,7 +226,8 @@ class _TasksDeskScreenState extends State<TasksDeskScreen> {
                         ),
                         const SizedBox(width: 8),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 9, vertical: 4),
                           decoration: BoxDecoration(
                             color: AppTheme.accentAmber.withValues(alpha: 0.14),
                             borderRadius: BorderRadius.circular(8),
@@ -253,7 +261,6 @@ class _TasksDeskScreenState extends State<TasksDeskScreen> {
                         height: 1.45,
                       ),
                     ),
-
                     if (hasFeedback) ...[
                       const SizedBox(height: 14),
                       Container(
@@ -272,7 +279,8 @@ class _TasksDeskScreenState extends State<TasksDeskScreen> {
                             Container(
                               padding: const EdgeInsets.all(6),
                               decoration: BoxDecoration(
-                                color: AppTheme.accentGreen.withValues(alpha: 0.14),
+                                color: AppTheme.accentGreen
+                                    .withValues(alpha: 0.14),
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: const Icon(
@@ -310,23 +318,29 @@ class _TasksDeskScreenState extends State<TasksDeskScreen> {
                         ),
                       ),
                     ],
-
                     const SizedBox(height: 16),
                     SizedBox(
                       width: double.infinity,
                       height: 44,
                       child: ElevatedButton.icon(
                         icon: Icon(
-                          hasSubmitted ? Icons.refresh_rounded : Icons.camera_alt_outlined,
+                          hasSubmitted
+                              ? Icons.refresh_rounded
+                              : Icons.camera_alt_outlined,
                           size: 18,
                         ),
                         label: Text(
-                          hasSubmitted ? 'Re-Submit Updated Photo' : 'Upload Artwork for Review',
-                          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                          hasSubmitted
+                              ? 'Re-Submit Updated Photo'
+                              : 'Upload Artwork for Review',
+                          style: const TextStyle(
+                              fontWeight: FontWeight.w700, fontSize: 13),
                         ),
                         style: ElevatedButton.styleFrom(
                           elevation: 0,
-                          backgroundColor: hasSubmitted ? AppColors.borderDark : AppTheme.primary,
+                          backgroundColor: hasSubmitted
+                              ? AppColors.borderDark
+                              : AppTheme.primary,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
                           ),
@@ -335,7 +349,8 @@ class _TasksDeskScreenState extends State<TasksDeskScreen> {
                           Navigator.push(
                             context,
                             MaterialPageRoute(
-                              builder: (_) => SubmitArtworkScreen(assignment: task),
+                              builder: (_) =>
+                                  SubmitArtworkScreen(assignment: task),
                             ),
                           );
                         },
@@ -365,7 +380,8 @@ class _ReviewProgressHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final progress = totalCount == 0 ? 0.0 : (approvedCount / totalCount).clamp(0.0, 1.0);
+    final progress =
+        totalCount == 0 ? 0.0 : (approvedCount / totalCount).clamp(0.0, 1.0);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -395,16 +411,19 @@ class _ReviewProgressHeader extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     '$approvedCount of $totalCount Approved',
-                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                    style: const TextStyle(
+                        fontSize: 15, fontWeight: FontWeight.w800),
                   ),
                 ],
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
                 decoration: BoxDecoration(
                   color: AppTheme.accentAmber.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AppTheme.accentAmber.withValues(alpha: 0.3)),
+                  border: Border.all(
+                      color: AppTheme.accentAmber.withValues(alpha: 0.3)),
                 ),
                 child: Text(
                   '$totalXp XP Available',
@@ -424,7 +443,8 @@ class _ReviewProgressHeader extends StatelessWidget {
               value: progress,
               minHeight: 6,
               backgroundColor: AppColors.borderDark,
-              valueColor: const AlwaysStoppedAnimation<Color>(AppTheme.accentGreen),
+              valueColor:
+                  const AlwaysStoppedAnimation<Color>(AppTheme.accentGreen),
             ),
           ),
         ],

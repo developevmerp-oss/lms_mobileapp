@@ -6,6 +6,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/utils/form_validators.dart';
 import '../../core/utils/responsive.dart';
 import '../../providers/auth_provider.dart';
+import '../common/app_snackbar.dart';
 import 'register_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -44,11 +45,10 @@ class _LoginScreenState extends State<LoginScreen> {
         Navigator.pop(context);
       }
     } else if (mounted && authProvider.errorMessage != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(authProvider.errorMessage!),
-          backgroundColor: Colors.redAccent,
-        ),
+      AppSnackBar.show(
+        context,
+        message: authProvider.errorMessage!,
+        type: AppSnackBarType.error,
       );
     }
   }
@@ -101,7 +101,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 const SizedBox(height: 8),
                 const Text(
-                  'Select your backend connection mode or enter your PC IP address:',
+                  'Configure or verify the live production API server URL:',
                   style: TextStyle(fontSize: 13, color: AppColors.cocoa),
                 ),
                 const SizedBox(height: 16),
@@ -110,37 +110,11 @@ class _LoginScreenState extends State<LoginScreen> {
                   runSpacing: 8,
                   children: [
                     ActionChip(
-                      avatar: const Icon(Icons.usb, size: 16, color: AppColors.primary),
-                      label: const Text('USB (localhost:5000)', style: TextStyle(fontSize: 12)),
-                      backgroundColor: Endpoints.baseUrl.contains('localhost')
-                          ? AppColors.primary.withOpacity(0.15)
-                          : Colors.grey.shade100,
-                      onPressed: () {
-                        setModalState(() {
-                          customController.text = 'http://localhost:5000/api';
-                          testStatus = '';
-                        });
-                      },
-                    ),
-                    ActionChip(
-                      avatar: const Icon(Icons.wifi, size: 16, color: Colors.blue),
-                      label: const Text('Wi-Fi (192.168.1.3:5000)', style: TextStyle(fontSize: 12)),
-                      backgroundColor: Endpoints.baseUrl.contains('192.168.1.3')
-                          ? Colors.blue.withOpacity(0.15)
-                          : Colors.grey.shade100,
-                      onPressed: () {
-                        setModalState(() {
-                          customController.text = 'http://192.168.1.3:5000/api';
-                          testStatus = '';
-                        });
-                      },
-                    ),
-                    ActionChip(
                       avatar: const Icon(Icons.cloud_done_rounded, size: 16, color: Colors.purple),
                       label: const Text('Live Production', style: TextStyle(fontSize: 12)),
                       onPressed: () {
                         setModalState(() {
-                          customController.text = 'https://ravishingarthub.com/api';
+                          customController.text = 'https://www.ravishingarthub.com/api';
                           testStatus = '';
                         });
                       },

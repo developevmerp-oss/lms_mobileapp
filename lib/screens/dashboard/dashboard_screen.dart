@@ -19,8 +19,10 @@ import '../../providers/course_provider.dart';
 import '../../providers/stats_provider.dart';
 import '../classes/classes_screen.dart';
 import '../common/app_shimmer.dart';
+import '../common/app_snackbar.dart';
 import '../common/course_purchase_sheet.dart';
 import '../common/dashboard_shared_widgets.dart';
+import '../common/global_search_bar.dart';
 import '../common/tier_purchase_dialog.dart';
 import '../community/community_screen.dart';
 import '../community/win_status_viewer_screen.dart';
@@ -148,10 +150,10 @@ class _DashboardCourseViewModel {
     final String url;
     if (rawValue is Map) {
       url = (rawValue['url'] ??
-          rawValue['secure_url'] ??
-          rawValue['src'] ??
-          rawValue['path'] ??
-          '')
+              rawValue['secure_url'] ??
+              rawValue['src'] ??
+              rawValue['path'] ??
+              '')
           .toString()
           .trim();
     } else {
@@ -442,7 +444,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                   Row(
                     children: [
                       const Icon(
-                        Icons.tune_rounded,
+                        Icons.filter_alt_outlined,
                         color: AppColors.primary,
                         size: 20,
                       ),
@@ -458,7 +460,8 @@ class _DashboardScreenState extends State<DashboardScreen>
                         ),
                       ),
                       TextButton(
-                        onPressed: () => setSheetState(() => tempFilter = 'ALL'),
+                        onPressed: () =>
+                            setSheetState(() => tempFilter = 'ALL'),
                         child: const Text(
                           'Reset',
                           style: TextStyle(
@@ -494,12 +497,14 @@ class _DashboardScreenState extends State<DashboardScreen>
                         selectedColor: AppColors.primary,
                         backgroundColor: AppColors.inputBg,
                         labelStyle: TextStyle(
-                          color: selected ? Colors.white : AppColors.textPrimary,
+                          color:
+                              selected ? Colors.white : AppColors.textPrimary,
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
                         ),
                         side: BorderSide(
-                          color: selected ? AppColors.primary : AppColors.border,
+                          color:
+                              selected ? AppColors.primary : AppColors.border,
                         ),
                         onSelected: (_) =>
                             setSheetState(() => tempFilter = item.$1),
@@ -545,93 +550,32 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   Widget _buildTopSearchFilterBar(BuildContext context) {
     final hasFilter = _courseAccessFilter != 'ALL';
-    return Row(
-      children: [
-        Expanded(
-          child: SizedBox(
-            height: 46,
-            child: TextField(
-              controller: _searchController,
-              textInputAction: TextInputAction.search,
-              onChanged: (v) => setState(() => _searchQuery = v.trim().toLowerCase()),
-              style: const TextStyle(
-                color: AppColors.textPrimary,
-                fontSize: 13.5,
-                fontWeight: FontWeight.w600,
-              ),
-              decoration: InputDecoration(
-                hintText: 'Search courses, levels...',
-                hintStyle: const TextStyle(
-                  color: AppColors.textMuted,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                ),
-                prefixIcon: const Icon(
-                  Icons.search_rounded,
-                  color: AppColors.textMuted,
-                  size: 20,
-                ),
-                suffixIcon: _searchQuery.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(
-                          Icons.close_rounded,
-                          size: 18,
-                          color: AppColors.textMuted,
-                        ),
-                        onPressed: () {
-                          _searchController.clear();
-                          setState(() => _searchQuery = '');
-                        },
-                      )
-                    : null,
-                filled: true,
-                fillColor: AppColors.inputBg,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 12,
-                ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: AppColors.border),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: AppColors.border),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(
-                    color: AppColors.primary,
-                    width: 1.4,
-                  ),
-                ),
-              ),
+    return GlobalSearchBar(
+      controller: _searchController,
+      hintText: 'Search courses, classes, modules...',
+      onQueryChanged: (v) =>
+          setState(() => _searchQuery = v.trim().toLowerCase()),
+      trailing: InkWell(
+        onTap: () => _showStudentFilterSheet(context),
+        borderRadius: BorderRadius.circular(14),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          width: 46,
+          height: 46,
+          decoration: BoxDecoration(
+            color: hasFilter ? AppColors.primary : AppColors.inputBg,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: hasFilter ? AppColors.primary : AppColors.border,
             ),
           ),
-        ),
-        const SizedBox(width: 10),
-        InkWell(
-          onTap: () => _showStudentFilterSheet(context),
-          borderRadius: BorderRadius.circular(14),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            width: 46,
-            height: 46,
-            decoration: BoxDecoration(
-              color: hasFilter ? AppColors.primary : AppColors.inputBg,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: hasFilter ? AppColors.primary : AppColors.border,
-              ),
-            ),
-            child: Icon(
-              Icons.tune_rounded,
-              size: 20,
-              color: hasFilter ? Colors.white : AppColors.textPrimary,
-            ),
+          child: Icon(
+            Icons.filter_alt_outlined,
+            size: 20,
+            color: hasFilter ? Colors.white : AppColors.textPrimary,
           ),
         ),
-      ],
+      ),
     );
   }
 
@@ -675,12 +619,12 @@ class _DashboardScreenState extends State<DashboardScreen>
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: isSelected ? AppColors.terracottaDark : AppColors.inputBg,
+                color:
+                    isSelected ? AppColors.terracottaDark : AppColors.inputBg,
                 borderRadius: BorderRadius.circular(999),
                 border: Border.all(
-                  color: isSelected
-                      ? AppColors.terracottaDark
-                      : AppColors.border,
+                  color:
+                      isSelected ? AppColors.terracottaDark : AppColors.border,
                 ),
               ),
               child: Text(
@@ -752,9 +696,9 @@ class _DashboardScreenState extends State<DashboardScreen>
   }
 
   Future<void> _refreshAll(
-      StatsProvider statsProvider,
-      CourseProvider courseProvider,
-      ) async {
+    StatsProvider statsProvider,
+    CourseProvider courseProvider,
+  ) async {
     final communityProvider = context.read<CommunityProvider>();
     final classProvider = context.read<ClassProvider>();
     final results = await Future.wait([
@@ -806,10 +750,10 @@ class _DashboardScreenState extends State<DashboardScreen>
   }
 
   void _showHabitSnackBar(
-      BuildContext context,
-      String message, {
-        bool isError = false,
-      }) {
+    BuildContext context,
+    String message, {
+    bool isError = false,
+  }) {
     if (!context.mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -818,7 +762,9 @@ class _DashboardScreenState extends State<DashboardScreen>
           content: Row(
             children: [
               Icon(
-                isError ? Icons.info_outline_rounded : Icons.check_circle_rounded,
+                isError
+                    ? Icons.info_outline_rounded
+                    : Icons.check_circle_rounded,
                 color: isError ? Colors.white : Colors.amber,
                 size: 20,
               ),
@@ -831,9 +777,11 @@ class _DashboardScreenState extends State<DashboardScreen>
               ),
             ],
           ),
-          backgroundColor: isError ? AppColors.terracottaDark : AppColors.success,
+          backgroundColor:
+              isError ? AppColors.terracottaDark : AppColors.success,
           behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           duration: const Duration(seconds: 2),
         ),
       );
@@ -1148,7 +1096,7 @@ class _DashboardScreenState extends State<DashboardScreen>
               ),
               if (installmentPlans.isNotEmpty) ...[
                 ...installmentPlans.map(
-                      (plan) => _animatedBlock(
+                  (plan) => _animatedBlock(
                     index: blockIndex++,
                     child: _buildInstallmentBanner(plan),
                   ),
@@ -1202,6 +1150,9 @@ class _DashboardScreenState extends State<DashboardScreen>
                 context,
                 filteredCourseModels,
                 isLoading: courseProvider.isLoading,
+                activeFilter: _courseAccessFilter,
+                onClearFilter: () =>
+                    setState(() => _courseAccessFilter = 'ALL'),
               ),
             ),
             if (_searchQuery.isEmpty &&
@@ -1233,7 +1184,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     required List<_SliderBannerItem> slides,
   }) {
     final safeCurrent =
-    slides.isEmpty ? 0 : _currentBannerPage.clamp(0, slides.length - 1);
+        slides.isEmpty ? 0 : _currentBannerPage.clamp(0, slides.length - 1);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -1267,7 +1218,8 @@ class _DashboardScreenState extends State<DashboardScreen>
               itemBuilder: (context, index) {
                 final slide = slides[index];
                 return Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
                   child: _CreativePressCard(
                     borderRadius: BorderRadius.circular(18),
                     onTap: () {
@@ -1534,48 +1486,48 @@ class _DashboardScreenState extends State<DashboardScreen>
         fit: BoxFit.cover,
         loadingBuilder: (context, child, progress) {
           if (progress == null) return child;
-            return Container(
-              color: const Color(0xFFE7D7C4),
-              alignment: Alignment.center,
-              child: const SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: AppColors.terracottaDark,
-                ),
-              ),
-            );
-          },
-          errorBuilder: (_, error, ___) {
-            debugPrint('[OfferBanner] Image load failed ($imageUrl): $error');
-            return Container(
-              color: const Color(0xFFE7D7C4),
-              alignment: Alignment.center,
-              child: const Icon(
-                Icons.local_offer_rounded,
+          return Container(
+            color: const Color(0xFFE7D7C4),
+            alignment: Alignment.center,
+            child: const SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
                 color: AppColors.terracottaDark,
-                size: 34,
               ),
-            );
-          },
-        );
-      }
+            ),
+          );
+        },
+        errorBuilder: (_, error, ___) {
+          debugPrint('[OfferBanner] Image load failed ($imageUrl): $error');
+          return Container(
+            color: const Color(0xFFE7D7C4),
+            alignment: Alignment.center,
+            child: const Icon(
+              Icons.local_offer_rounded,
+              color: AppColors.terracottaDark,
+              size: 34,
+            ),
+          );
+        },
+      );
+    }
 
-      final bool hasImage = offerImageWidget != null;
+    final bool hasImage = offerImageWidget != null;
 
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 16),
-        child: GestureDetector(
-          onTap: () {
-            TierPurchaseDialog.show(
-              context,
-              preselectedTier: targetTier,
-              tiers: liveTiers.cast(),
-            );
-          },
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(20),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: GestureDetector(
+        onTap: () {
+          TierPurchaseDialog.show(
+            context,
+            preselectedTier: targetTier,
+            tiers: liveTiers.cast(),
+          );
+        },
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(20),
           child: Container(
             constraints: const BoxConstraints(minHeight: 148),
             decoration: BoxDecoration(
@@ -1889,8 +1841,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                 final win = visibleItems[index];
                 return GestureDetector(
                   onTap: () {
-                    final studentNameKey =
-                        win.studentName.trim().toLowerCase();
+                    final studentNameKey = win.studentName.trim().toLowerCase();
                     final studentWins = feedItems
                         .where(
                           (w) =>
@@ -1971,7 +1922,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     required bool isSyncing,
   }) {
     final String displayLevel =
-    (levelCode.isNotEmpty && levelCode != 'GENERAL') ? levelCode : 'L0';
+        (levelCode.isNotEmpty && levelCode != 'GENERAL') ? levelCode : 'L0';
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -1984,7 +1935,8 @@ class _DashboardScreenState extends State<DashboardScreen>
               decoration: BoxDecoration(
                 color: AppColors.surfaceIvory,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppColors.border.withValues(alpha: 0.8)),
+                border:
+                    Border.all(color: AppColors.border.withValues(alpha: 0.8)),
               ),
               child: Row(
                 children: [
@@ -2038,7 +1990,8 @@ class _DashboardScreenState extends State<DashboardScreen>
               decoration: BoxDecoration(
                 color: AppColors.surfaceIvory,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppColors.border.withValues(alpha: 0.8)),
+                border:
+                    Border.all(color: AppColors.border.withValues(alpha: 0.8)),
               ),
               child: Row(
                 children: [
@@ -2071,22 +2024,22 @@ class _DashboardScreenState extends State<DashboardScreen>
                         const SizedBox(height: 2),
                         isSyncing && points == 0
                             ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: AppColors.primary,
-                          ),
-                        )
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: AppColors.primary,
+                                ),
+                              )
                             : Text(
-                          '$points XP',
-                          style: const TextStyle(
-                            color: AppColors.textPrimary,
-                            fontSize: 18,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: -0.3,
-                          ),
-                        ),
+                                '$points XP',
+                                style: const TextStyle(
+                                  color: AppColors.textPrimary,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: -0.3,
+                                ),
+                              ),
                       ],
                     ),
                   ),
@@ -2129,7 +2082,8 @@ class _DashboardScreenState extends State<DashboardScreen>
                         width: 36,
                         height: 36,
                         decoration: BoxDecoration(
-                          color: AppColors.accentRoseGold.withValues(alpha: 0.55),
+                          color:
+                              AppColors.accentRoseGold.withValues(alpha: 0.55),
                           borderRadius: BorderRadius.circular(11),
                         ),
                         child: const Icon(
@@ -2161,7 +2115,8 @@ class _DashboardScreenState extends State<DashboardScreen>
               ),
               const SizedBox(width: 8),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
                   color: AppColors.amberBg,
                   borderRadius: BorderRadius.circular(12),
@@ -2184,7 +2139,8 @@ class _DashboardScreenState extends State<DashboardScreen>
               value: dayProgress,
               minHeight: 7,
               backgroundColor: AppColors.surfaceMuted,
-              valueColor: const AlwaysStoppedAnimation<Color>(AppColors.primary),
+              valueColor:
+                  const AlwaysStoppedAnimation<Color>(AppColors.primary),
             ),
           ),
           const SizedBox(height: 14),
@@ -2216,18 +2172,18 @@ class _DashboardScreenState extends State<DashboardScreen>
                     alignment: Alignment.center,
                     child: done
                         ? const Icon(
-                      Icons.check_rounded,
-                      size: 15,
-                      color: Colors.white,
-                    )
+                            Icons.check_rounded,
+                            size: 15,
+                            color: Colors.white,
+                          )
                         : Text(
-                      '${idx + 1}',
-                      style: const TextStyle(
-                        color: AppColors.textMuted,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
+                            '${idx + 1}',
+                            style: const TextStyle(
+                              color: AppColors.textMuted,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                   ),
                 ],
               );
@@ -2248,11 +2204,10 @@ class _DashboardScreenState extends State<DashboardScreen>
     final user = context.read<AuthProvider>().user;
     final email = (user?.email ?? '').trim();
     if (email.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please log in with a valid email before paying.'),
-          backgroundColor: AppColors.error,
-        ),
+      AppSnackBar.show(
+        context,
+        message: 'Please log in with a valid email before paying.',
+        type: AppSnackBarType.error,
       );
       return;
     }
@@ -2292,21 +2247,20 @@ class _DashboardScreenState extends State<DashboardScreen>
         await statsProvider.fetchDashboardStats();
       } catch (_) {}
       if (!mounted) return;
-      messenger.showSnackBar(
-        SnackBar(
-          behavior: SnackBarBehavior.floating,
-          content: Text(result.message),
-          backgroundColor: AppColors.emerald,
-        ),
+      AppSnackBar.show(
+        context,
+        messenger: messenger,
+        message: result.message,
+        type: AppSnackBarType.success,
       );
     } else {
-      messenger.showSnackBar(
-        SnackBar(
-          behavior: SnackBarBehavior.floating,
-          content: Text(result.message),
-          backgroundColor:
-              result.isCancelled ? AppColors.amber : AppColors.error,
-        ),
+      AppSnackBar.show(
+        context,
+        messenger: messenger,
+        message: result.message,
+        type: result.isCancelled
+            ? AppSnackBarType.warning
+            : AppSnackBarType.error,
       );
     }
   }
@@ -2317,7 +2271,8 @@ class _DashboardScreenState extends State<DashboardScreen>
     final isCompact = MediaQuery.sizeOf(context).width < 360;
 
     final payButton = ElevatedButton(
-      onPressed: _payingPlanId != null ? null : () => _handlePayNextInstallment(plan),
+      onPressed:
+          _payingPlanId != null ? null : () => _handlePayNextInstallment(plan),
       style: ElevatedButton.styleFrom(
         backgroundColor: isOverdue ? AppColors.error : AppColors.primary,
         foregroundColor: AppColors.white,
@@ -2384,7 +2339,8 @@ class _DashboardScreenState extends State<DashboardScreen>
                     isOverdue
                         ? Icons.error_outline_rounded
                         : Icons.calendar_month_rounded,
-                    color: isOverdue ? AppColors.error : AppColors.terracottaDark,
+                    color:
+                        isOverdue ? AppColors.error : AppColors.terracottaDark,
                     size: 22,
                   ),
                 ),
@@ -2475,23 +2431,48 @@ class _DashboardScreenState extends State<DashboardScreen>
   }
 
   Widget _buildDailyRoutineCard(
-      BuildContext context,
-      StatsProvider provider, {
-        required int streak,
-      }) {
+    BuildContext context,
+    StatsProvider provider, {
+    required int streak,
+  }) {
     final habitsConfig = [
-      {'id': 'mindset', 'title': 'Mindset\nMastery', 'icon': Icons.headphones_rounded},
-      {'id': 'goal_card', 'title': 'Goal Card\nIntention', 'icon': Icons.track_changes_rounded},
-      {'id': 'affirmations', 'title': 'Voice\nAffirmations', 'icon': Icons.mic_rounded},
-      {'id': 'write_goals', 'title': 'Write 20\nGoals Daily', 'icon': Icons.edit_note_rounded},
-      {'id': 'social_media', 'title': 'Social Media\nAction', 'icon': Icons.share_rounded},
-      {'id': 'connect_within', 'title': 'Connect\nWithin', 'icon': Icons.self_improvement_rounded},
+      {
+        'id': 'mindset',
+        'title': 'Mindset\nMastery',
+        'icon': Icons.headphones_rounded
+      },
+      {
+        'id': 'goal_card',
+        'title': 'Goal Card\nIntention',
+        'icon': Icons.track_changes_rounded
+      },
+      {
+        'id': 'affirmations',
+        'title': 'Voice\nAffirmations',
+        'icon': Icons.mic_rounded
+      },
+      {
+        'id': 'write_goals',
+        'title': 'Write 20\nGoals Daily',
+        'icon': Icons.edit_note_rounded
+      },
+      {
+        'id': 'social_media',
+        'title': 'Social Media\nAction',
+        'icon': Icons.share_rounded
+      },
+      {
+        'id': 'connect_within',
+        'title': 'Connect\nWithin',
+        'icon': Icons.self_improvement_rounded
+      },
     ];
 
     final completed = provider.todayCompletedHabits;
     final completedCount = completed.length;
     final totalCount = habitsConfig.length;
-    final allCompleted = provider.isTodayRoutineCompleted || completedCount >= totalCount;
+    final allCompleted =
+        provider.isTodayRoutineCompleted || completedCount >= totalCount;
     const int dailyBundleXp = 10;
 
     int activeIndex = 0;
@@ -2540,7 +2521,8 @@ class _DashboardScreenState extends State<DashboardScreen>
                               vertical: 2,
                             ),
                             decoration: BoxDecoration(
-                              color: AppColors.accentRoseGold.withValues(alpha: 0.75),
+                              color: AppColors.accentRoseGold
+                                  .withValues(alpha: 0.75),
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Row(
@@ -2560,70 +2542,70 @@ class _DashboardScreenState extends State<DashboardScreen>
                                     fontWeight: FontWeight.w800,
                                   ),
                                 ),
-                                ],
-                              ),
+                              ],
                             ),
                           ),
-                          const SizedBox(width: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 7,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
+                        ),
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: allCompleted
+                                ? AppColors.successBg
+                                : AppColors.amberBg,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            '+$dailyBundleXp XP',
+                            style: TextStyle(
                               color: allCompleted
-                                  ? AppColors.successBg
-                                  : AppColors.amberBg,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              '+$dailyBundleXp XP',
-                              style: TextStyle(
-                                color: allCompleted
-                                    ? AppColors.success
-                                    : AppColors.terracottaDark,
-                                fontSize: 10,
-                                fontWeight: FontWeight.w800,
-                              ),
+                                  ? AppColors.success
+                                  : AppColors.terracottaDark,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
                             ),
                           ),
-                        ],
-                      ),
-                    ],
-                  ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 8),
-                _CreativePressCard(
-                  borderRadius: BorderRadius.circular(12),
-                  onTap: _isCompletingAll || allCompleted
-                      ? null
-                      : () async {
-                    setState(() => _isCompletingAll = true);
-                    try {
-                      final msg = await provider.completeAllHabits();
-                      if (context.mounted) {
-                        final isErr = msg != null &&
-                            msg.toLowerCase().contains('could not sync');
-                        _showHabitSnackBar(
-                          context,
-                          (msg != null && msg.isNotEmpty)
-                              ? msg
-                              : 'All 6 daily routines completed! +10 XP earned!',
-                          isError: isErr,
-                        );
-                      }
-                    } catch (_) {
-                    if (context.mounted) {
-                      _showHabitSnackBar(
-                        context,
-                        'Unable to complete daily routine right now.',
-                        isError: true,
-                      );
-                    }
-                  } finally {
-                    if (mounted) setState(() => _isCompletingAll = false);
-                  }
-                },
+              ),
+              const SizedBox(width: 8),
+              _CreativePressCard(
+                borderRadius: BorderRadius.circular(12),
+                onTap: _isCompletingAll || allCompleted
+                    ? null
+                    : () async {
+                        setState(() => _isCompletingAll = true);
+                        try {
+                          final msg = await provider.completeAllHabits();
+                          if (context.mounted) {
+                            final isErr = msg != null &&
+                                msg.toLowerCase().contains('could not sync');
+                            _showHabitSnackBar(
+                              context,
+                              (msg != null && msg.isNotEmpty)
+                                  ? msg
+                                  : 'All 6 daily routines completed! +10 XP earned!',
+                              isError: isErr,
+                            );
+                          }
+                        } catch (_) {
+                          if (context.mounted) {
+                            _showHabitSnackBar(
+                              context,
+                              'Unable to complete daily routine right now.',
+                              isError: true,
+                            );
+                          }
+                        } finally {
+                          if (mounted) setState(() => _isCompletingAll = false);
+                        }
+                      },
                 child: Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 11,
@@ -2642,24 +2624,24 @@ class _DashboardScreenState extends State<DashboardScreen>
                   ),
                   child: _isCompletingAll
                       ? const SizedBox(
-                    width: 14,
-                    height: 14,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: AppColors.sageTeal,
-                    ),
-                  )
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: AppColors.sageTeal,
+                          ),
+                        )
                       : Text(
-                    allCompleted ? 'DONE' : 'TASK ${activeIndex + 1}',
-                    style: TextStyle(
-                      color: allCompleted
-                          ? AppColors.success
-                          : AppColors.sageTeal,
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.4,
-                    ),
-                  ),
+                          allCompleted ? 'DONE' : 'TASK ${activeIndex + 1}',
+                          style: TextStyle(
+                            color: allCompleted
+                                ? AppColors.success
+                                : AppColors.sageTeal,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.4,
+                          ),
+                        ),
                 ),
               ),
             ],
@@ -2685,38 +2667,40 @@ class _DashboardScreenState extends State<DashboardScreen>
                   onTap: isBusy || _isCompletingAll || allCompleted
                       ? null
                       : () async {
-                    setState(() => _togglingHabitId = id);
-                    try {
-                      final msg = await provider.toggleHabit(id);
-                      if (!context.mounted) return;
-                      final updatedCount =
-                          provider.todayCompletedHabits.length;
-                      if (msg != null && msg.isNotEmpty) {
-                        final isErr = msg.toLowerCase().contains('could not sync');
-                        _showHabitSnackBar(context, msg, isError: isErr);
-                      } else if (updatedCount >= totalCount) {
-                        _showHabitSnackBar(
-                          context,
-                          'All 6 daily routines completed! +10 XP earned!',
-                        );
-                      } else {
-                        _showHabitSnackBar(
-                          context,
-                          '$updatedCount/$totalCount tasks done — complete all 6 for +10 XP.',
-                        );
-                      }
-                    } catch (_) {
-                      if (context.mounted) {
-                        _showHabitSnackBar(
-                          context,
-                          'Could not save task status.',
-                          isError: true,
-                        );
-                      }
-                    } finally {
-                      if (mounted) setState(() => _togglingHabitId = null);
-                    }
-                  },
+                          setState(() => _togglingHabitId = id);
+                          try {
+                            final msg = await provider.toggleHabit(id);
+                            if (!context.mounted) return;
+                            final updatedCount =
+                                provider.todayCompletedHabits.length;
+                            if (msg != null && msg.isNotEmpty) {
+                              final isErr =
+                                  msg.toLowerCase().contains('could not sync');
+                              _showHabitSnackBar(context, msg, isError: isErr);
+                            } else if (updatedCount >= totalCount) {
+                              _showHabitSnackBar(
+                                context,
+                                'All 6 daily routines completed! +10 XP earned!',
+                              );
+                            } else {
+                              _showHabitSnackBar(
+                                context,
+                                '$updatedCount/$totalCount tasks done — complete all 6 for +10 XP.',
+                              );
+                            }
+                          } catch (_) {
+                            if (context.mounted) {
+                              _showHabitSnackBar(
+                                context,
+                                'Could not save task status.',
+                                isError: true,
+                              );
+                            }
+                          } finally {
+                            if (mounted)
+                              setState(() => _togglingHabitId = null);
+                          }
+                        },
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -2732,51 +2716,51 @@ class _DashboardScreenState extends State<DashboardScreen>
                               color: isChecked
                                   ? AppColors.successBgSoft
                                   : (isCurrent
-                                  ? AppColors.cardSurface
-                                  : AppColors.surfaceMuted),
+                                      ? AppColors.cardSurface
+                                      : AppColors.surfaceMuted),
                               borderRadius: BorderRadius.circular(17),
                               border: Border.all(
                                 color: isChecked
                                     ? AppColors.successLight
                                     : (isCurrent
-                                    ? AppColors.primary
-                                    : AppColors.border
-                                    .withValues(alpha: 0.75)),
+                                        ? AppColors.primary
+                                        : AppColors.border
+                                            .withValues(alpha: 0.75)),
                                 width: isCurrent || isChecked ? 1.8 : 1.0,
                               ),
                               boxShadow: isCurrent
                                   ? [
-                                BoxShadow(
-                                  color: AppColors.primary
-                                      .withValues(alpha: 0.2),
-                                  blurRadius: 12,
-                                  offset: const Offset(0, 4),
-                                ),
-                              ]
+                                      BoxShadow(
+                                        color: AppColors.primary
+                                            .withValues(alpha: 0.2),
+                                        blurRadius: 12,
+                                        offset: const Offset(0, 4),
+                                      ),
+                                    ]
                                   : null,
                             ),
                             child: isBusy
                                 ? const Padding(
-                              padding: EdgeInsets.all(18),
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: AppColors.primary,
-                              ),
-                            )
+                                    padding: EdgeInsets.all(18),
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: AppColors.primary,
+                                    ),
+                                  )
                                 : AnimatedScale(
-                              scale: isChecked || isCurrent ? 1.07 : 1.0,
-                              duration: const Duration(milliseconds: 220),
-                              curve: Curves.easeOutBack,
-                              child: Icon(
-                                iconData,
-                                size: 24,
-                                color: isChecked
-                                    ? AppColors.success
-                                    : (isCurrent
-                                    ? AppColors.primary
-                                    : AppColors.textMuted),
-                              ),
-                            ),
+                                    scale: isChecked || isCurrent ? 1.07 : 1.0,
+                                    duration: const Duration(milliseconds: 220),
+                                    curve: Curves.easeOutBack,
+                                    child: Icon(
+                                      iconData,
+                                      size: 24,
+                                      color: isChecked
+                                          ? AppColors.success
+                                          : (isCurrent
+                                              ? AppColors.primary
+                                              : AppColors.textMuted),
+                                    ),
+                                  ),
                           ),
                           Positioned(
                             right: -3,
@@ -2789,8 +2773,8 @@ class _DashboardScreenState extends State<DashboardScreen>
                                 color: isChecked
                                     ? AppColors.successLight
                                     : (isCurrent
-                                    ? AppColors.primary
-                                    : AppColors.textMuted),
+                                        ? AppColors.primary
+                                        : AppColors.textMuted),
                                 shape: BoxShape.circle,
                                 border: Border.all(
                                   color: AppColors.cardSurface,
@@ -2801,8 +2785,8 @@ class _DashboardScreenState extends State<DashboardScreen>
                                 isChecked
                                     ? Icons.check_rounded
                                     : (isCurrent
-                                    ? Icons.play_arrow_rounded
-                                    : Icons.lock_rounded),
+                                        ? Icons.play_arrow_rounded
+                                        : Icons.lock_rounded),
                                 size: 11,
                                 color: Colors.white,
                               ),
@@ -2844,10 +2828,20 @@ class _DashboardScreenState extends State<DashboardScreen>
   // --- Level Courses Section ---
 
   Widget _buildLevelCoursesSection(
-      BuildContext context,
-      List<_DashboardCourseViewModel> courses, {
-        required bool isLoading,
-      }) {
+    BuildContext context,
+    List<_DashboardCourseViewModel> courses, {
+    required bool isLoading,
+    String activeFilter = 'ALL',
+    VoidCallback? onClearFilter,
+  }) {
+    final isFiltered = activeFilter != 'ALL';
+    final sectionTitle = activeFilter == 'UNLOCKED'
+        ? 'Unlocked Courses'
+        : (activeFilter == 'LOCKED' ? 'Locked Courses' : 'Level Courses');
+    final sectionSubtitle = isFiltered
+        ? 'Showing ${courses.length} matching course${courses.length == 1 ? '' : 's'}'
+        : 'Available courses by membership level';
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -2855,23 +2849,23 @@ class _DashboardScreenState extends State<DashboardScreen>
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Expanded(
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Level Courses',
-                    style: TextStyle(
+                    sectionTitle,
+                    style: const TextStyle(
                       color: AppColors.textPrimary,
                       fontSize: 19,
                       fontWeight: FontWeight.w900,
                       letterSpacing: -0.4,
                     ),
                   ),
-                  SizedBox(height: 2),
+                  const SizedBox(height: 2),
                   Text(
-                    'Available courses by membership level',
-                    style: TextStyle(
+                    sectionSubtitle,
+                    style: const TextStyle(
                       color: AppColors.textMuted,
                       fontSize: 12,
                       fontWeight: FontWeight.w500,
@@ -2880,13 +2874,25 @@ class _DashboardScreenState extends State<DashboardScreen>
                 ],
               ),
             ),
-            InkWell(
-              borderRadius: BorderRadius.circular(10),
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const CoursesScreen()),
-                );
+            if (isFiltered && onClearFilter != null)
+              TextButton.icon(
+                onPressed: onClearFilter,
+                icon: const Icon(Icons.close_rounded, size: 16),
+                label: const Text('Clear'),
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.primary,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                ),
+              )
+            else
+              InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const CoursesScreen()),
+                  );
               },
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
@@ -2917,7 +2923,7 @@ class _DashboardScreenState extends State<DashboardScreen>
             padding: const EdgeInsets.all(20),
             decoration: _elevatedCardDecoration(radius: 22),
             child: const Text(
-              'No level courses available right now. Pull down to refresh.',
+              'No level courses available right now.',
               style: TextStyle(color: AppColors.textMuted, fontSize: 12),
             ),
           )
@@ -2953,7 +2959,8 @@ class _DashboardScreenState extends State<DashboardScreen>
                                   Image.network(
                                     item.imageUrl,
                                     fit: BoxFit.cover,
-                                    loadingBuilder: (_, child, loadingProgress) {
+                                    loadingBuilder:
+                                        (_, child, loadingProgress) {
                                       if (loadingProgress == null) return child;
                                       return _buildStackedFallbackImage(
                                         isUnlocked: item.isUnlocked,
@@ -2962,9 +2969,9 @@ class _DashboardScreenState extends State<DashboardScreen>
                                     },
                                     errorBuilder: (_, __, ___) =>
                                         _buildStackedFallbackImage(
-                                          isUnlocked: item.isUnlocked,
-                                          isLoading: false,
-                                        ),
+                                      isUnlocked: item.isUnlocked,
+                                      isLoading: false,
+                                    ),
                                   )
                                 else
                                   _buildStackedFallbackImage(
@@ -2986,7 +2993,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                                           color: AppColors.textDark
                                               .withValues(alpha: 0.84),
                                           borderRadius:
-                                          BorderRadius.circular(14),
+                                              BorderRadius.circular(14),
                                         ),
                                         child: Text(
                                           item.levelCode,
@@ -3006,7 +3013,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                                         decoration: BoxDecoration(
                                           color: item.statusBg,
                                           borderRadius:
-                                          BorderRadius.circular(14),
+                                              BorderRadius.circular(14),
                                         ),
                                         child: Text(
                                           item.statusText,
@@ -3086,7 +3093,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                                     ),
                                     child: Row(
                                       mainAxisAlignment:
-                                      MainAxisAlignment.center,
+                                          MainAxisAlignment.center,
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
                                         Text(
@@ -3143,10 +3150,10 @@ class _DashboardScreenState extends State<DashboardScreen>
       child: isLoading
           ? const CircularProgressIndicator(color: Colors.white)
           : Icon(
-        isUnlocked ? Icons.palette_rounded : Icons.lock_rounded,
-        size: 42,
-        color: Colors.white.withValues(alpha: 0.75),
-      ),
+              isUnlocked ? Icons.palette_rounded : Icons.lock_rounded,
+              size: 42,
+              color: Colors.white.withValues(alpha: 0.75),
+            ),
     );
   }
 
@@ -3197,41 +3204,42 @@ class _DashboardScreenState extends State<DashboardScreen>
                   'val': skillVal,
                   'sub': 'Professional Quality',
                   'desc':
-                  'Mastery over resin pouring ratios, bubble dissipation, flame torching, level curing, and crystal clear glossy finishes.'
+                      'Mastery over resin pouring ratios, bubble dissipation, flame torching, level curing, and crystal clear glossy finishes.'
                 },
                 'Creativity': {
                   'val': creativityVal,
                   'sub': 'Artistic Expression',
                   'desc':
-                  'Originality in color palette selection, cell lacing techniques, layered mica pigments, and custom bespoke aesthetics.'
+                      'Originality in color palette selection, cell lacing techniques, layered mica pigments, and custom bespoke aesthetics.'
                 },
                 'Identity': {
                   'val': identityVal,
                   'sub': 'Recognized Brand',
                   'desc':
-                  'Signature artistic voice, recognizable studio brand presence, distinct packaging, and social proof credibility.'
+                      'Signature artistic voice, recognizable studio brand presence, distinct packaging, and social proof credibility.'
                 },
                 'Business': {
                   'val': businessVal,
                   'sub': 'Commercial Income',
                   'desc':
-                  'Client invoicing, cost-of-goods calculations, custom commission quotes, wholesale pricing, and monthly recurring revenue.'
+                      'Client invoicing, cost-of-goods calculations, custom commission quotes, wholesale pricing, and monthly recurring revenue.'
                 },
                 'Impact': {
                   'val': impactVal,
                   'sub': 'Customer Value',
                   'desc':
-                  'Client satisfaction, customer word-of-mouth referrals, custom gifting emotional resonance, and lasting heirloom quality.'
+                      'Client satisfaction, customer word-of-mouth referrals, custom gifting emotional resonance, and lasting heirloom quality.'
                 },
                 'Growth': {
                   'val': growthVal,
                   'sub': 'Confidence & Pride',
                   'desc':
-                  'Personal artistic self-assurance, speed of completing complex artworks, community mentorship, and taking on higher-ticket commissions.'
+                      'Personal artistic self-assurance, speed of completing complex artworks, community mentorship, and taking on higher-ticket commissions.'
                 },
               }),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
                   color: AppColors.accentRoseGold.withValues(alpha: 0.5),
                   borderRadius: BorderRadius.circular(12),
@@ -3249,7 +3257,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                     ),
                     SizedBox(width: 2),
                     Icon(
-                      Icons.chevron_right_rounded,   
+                      Icons.chevron_right_rounded,
                       color: AppColors.terracottaDark,
                       size: 17,
                     ),
@@ -3453,9 +3461,9 @@ class _DashboardScreenState extends State<DashboardScreen>
   }
 
   void _showAuditDetailModal(
-      BuildContext context,
-      Map<String, Map<String, dynamic>> auditData,
-      ) {
+    BuildContext context,
+    Map<String, Map<String, dynamic>> auditData,
+  ) {
     final restoreBottomBar = MainNavigationScreen.hideBottomBar(context);
     showModalBottomSheet(
       context: context,
@@ -3545,14 +3553,16 @@ class _DashboardScreenState extends State<DashboardScreen>
                                 color: AppColors.cream,
                                 borderRadius: BorderRadius.circular(14),
                                 border: Border.all(
-                                  color: AppColors.border.withValues(alpha: 0.6),
+                                  color:
+                                      AppColors.border.withValues(alpha: 0.6),
                                 ),
                               ),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
                                     children: [
                                       Expanded(
                                         child: Text(
@@ -3632,7 +3642,7 @@ class _DashboardScreenState extends State<DashboardScreen>
               final name =
                   (m is Map ? m['name'] : m.name)?.toString() ?? 'Milestone';
               final isCompleted =
-              (m is Map ? m['completed'] == true : m.completed == true);
+                  (m is Map ? m['completed'] == true : m.completed == true);
               return Padding(
                 padding: const EdgeInsets.symmetric(vertical: 5),
                 child: Row(
@@ -3661,7 +3671,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                           fontSize: 12.5,
                           fontWeight: FontWeight.w600,
                           decoration:
-                          isCompleted ? TextDecoration.lineThrough : null,
+                              isCompleted ? TextDecoration.lineThrough : null,
                         ),
                       ),
                     ),
@@ -3710,7 +3720,8 @@ class _DashboardScreenState extends State<DashboardScreen>
               children: badges.map((b) {
                 final name =
                     (b is Map ? b['name'] : b.name)?.toString() ?? 'Badge';
-                final icon = (b is Map ? b['icon'] : b.icon)?.toString() ?? 'ðŸ†';
+                final icon =
+                    (b is Map ? b['icon'] : b.icon)?.toString() ?? 'ðŸ†';
                 return Tooltip(
                   message: name,
                   child: _CreativePressCard(
@@ -3730,7 +3741,8 @@ class _DashboardScreenState extends State<DashboardScreen>
                         border: Border.all(color: AppColors.border),
                         boxShadow: [
                           BoxShadow(
-                            color: AppColors.textPrimary.withValues(alpha: 0.03),
+                            color:
+                                AppColors.textPrimary.withValues(alpha: 0.03),
                             blurRadius: 6,
                             offset: const Offset(0, 2),
                           ),
@@ -3870,7 +3882,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                   padding: EdgeInsets.symmetric(vertical: 22),
                   child: Center(
                     child: Text(
-                      'Pull to refresh rankings.',
+                      'No rankings available yet.',
                       style: TextStyle(
                         color: AppColors.textMuted,
                         fontSize: 12.5,
@@ -3928,8 +3940,8 @@ class _DashboardScreenState extends State<DashboardScreen>
                                   3,
                                   (_) => Container(
                                     height: 1,
-                                    color:
-                                        AppColors.border.withValues(alpha: 0.35),
+                                    color: AppColors.border
+                                        .withValues(alpha: 0.35),
                                   ),
                                 ),
                               ),
@@ -4018,8 +4030,8 @@ class _DashboardScreenState extends State<DashboardScreen>
                                                     return Container(
                                                       width: double.infinity,
                                                       height: h,
-                                                      alignment:
-                                                          Alignment.bottomCenter,
+                                                      alignment: Alignment
+                                                          .bottomCenter,
                                                       padding:
                                                           const EdgeInsets.only(
                                                               bottom: 4),
@@ -4114,8 +4126,7 @@ class _DashboardScreenState extends State<DashboardScreen>
             .join()
         : 'A';
     final rawXp = row['points'] ?? row['xp'] ?? row['xpPoints'] ?? 0;
-    final xpInt =
-        rawXp is int ? rawXp : int.tryParse(rawXp.toString()) ?? 0;
+    final xpInt = rawXp is int ? rawXp : int.tryParse(rawXp.toString()) ?? 0;
     final rawLevel =
         (row['membershipLevel'] ?? row['level'] ?? '').toString().trim();
 
@@ -4325,16 +4336,18 @@ class _CreativePressCardState extends State<_CreativePressCard> {
   Widget build(BuildContext context) {
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
-      onTapDown:
-      widget.onTap != null ? (_) => setState(() => _isPressed = true) : null,
+      onTapDown: widget.onTap != null
+          ? (_) => setState(() => _isPressed = true)
+          : null,
       onTapUp: widget.onTap != null
           ? (_) {
-        setState(() => _isPressed = false);
-        widget.onTap?.call();
-      }
+              setState(() => _isPressed = false);
+              widget.onTap?.call();
+            }
           : null,
-      onTapCancel:
-      widget.onTap != null ? () => setState(() => _isPressed = false) : null,
+      onTapCancel: widget.onTap != null
+          ? () => setState(() => _isPressed = false)
+          : null,
       child: AnimatedScale(
         scale: _isPressed ? 0.97 : 1.0,
         duration: const Duration(milliseconds: 120),
