@@ -335,7 +335,7 @@ class LeaderboardChartCard extends StatelessWidget {
                   padding: EdgeInsets.symmetric(vertical: 22),
                   child: Center(
                     child: Text(
-                      'Pull to refresh rankings.',
+                      'No rankings available yet.',
                       style: TextStyle(
                         color: AppColors.textMuted,
                         fontSize: 12.5,

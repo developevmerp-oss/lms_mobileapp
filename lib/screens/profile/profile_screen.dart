@@ -1028,7 +1028,9 @@ class _ProfileScreenState extends State<ProfileScreen>
 
     return Scaffold(
       backgroundColor: AppColors.cream,
-      body: Container(
+      body: SafeArea(
+        bottom: false,
+        child: Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
@@ -1733,6 +1735,7 @@ class _ProfileScreenState extends State<ProfileScreen>
             ],
           ),
         ),
+      ),
       ),
     );
   }

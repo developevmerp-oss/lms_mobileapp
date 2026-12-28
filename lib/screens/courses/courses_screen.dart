@@ -9,6 +9,7 @@ import '../../providers/auth_provider.dart';
 import '../../providers/course_provider.dart';
 import '../../providers/stats_provider.dart';
 import '../common/app_shimmer.dart';
+import '../common/app_snackbar.dart';
 import '../common/course_purchase_sheet.dart';
 import '../common/tier_purchase_dialog.dart';
 import '../main_navigation_screen.dart';
@@ -61,13 +62,14 @@ class _CoursesScreenState extends State<CoursesScreen> {
         ? (liveTiers
             .where((t) =>
                 t.isPublished ||
-                studentRank >= LevelHelper.getLevelOrder(LevelHelper.getLevelCode(t.code)))
+                studentRank >=
+                    LevelHelper.getLevelOrder(LevelHelper.getLevelCode(t.code)))
             .map((t) => LevelHelper.getLevelCode(t.code))
             .where((c) => c != 'GENERAL')
             .toSet()
             .toList()
-          ..sort((a, b) =>
-              LevelHelper.getLevelOrder(a).compareTo(LevelHelper.getLevelOrder(b))))
+          ..sort((a, b) => LevelHelper.getLevelOrder(a)
+              .compareTo(LevelHelper.getLevelOrder(b))))
         : ['L0', 'L1', 'L2', 'L3'];
     final filterOptions = ['ALL', ...tierCodes, 'INDIVIDUAL'];
 
@@ -129,212 +131,221 @@ class _CoursesScreenState extends State<CoursesScreen> {
     // Featured banner courses (courses with flyers/images)
     final featuredCourses = visibleCourses
         .where((c) =>
-    (c.flyerImage != null && c.flyerImage!.isNotEmpty) ||
-        (c.image != null && c.image!.isNotEmpty))
+            (c.flyerImage != null && c.flyerImage!.isNotEmpty) ||
+            (c.image != null && c.image!.isNotEmpty))
         .take(5)
         .toList();
 
     return Scaffold(
       backgroundColor: AppColors.creamWarm,
-      body: RefreshIndicator(
-        onRefresh: () async {
-          await Future.wait([
-            courseProvider.fetchCourses(
-              level: _selectedLevelFilter,
-              access: _accessFilter,
-              forceRefresh: true,
-            ),
-            statsProvider.fetchLevelsAndOffers(),
-          ]);
-        },
-        color: AppTheme.primaryOrange,
-        backgroundColor: AppColors.white,
-        child: courseProvider.isLoading
-            ? const ShimmerListSkeleton(showHeaderChips: true)
-            : Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Top Bar: Level & Track Filter Pills
-            Container(
-              width: double.infinity,
-              color: AppColors.white,
-              padding: const EdgeInsets.only(top: 10, bottom: 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Row(
-                      children: [
-                        const Expanded(
-                          child: Text(
-                            'Browse by level & track',
-                            style: TextStyle(
-                              color: AppColors.inkEspresso,
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: -0.2,
-                            ),
-                          ),
-                        ),
-                        Builder(
-                          builder: (ctx) {
-                            final hasFilter = _selectedLevelFilter != 'ALL' ||
-                                _accessFilter != 'ALL';
-                            return InkWell(
-                              onTap: () => _showCourseFilterSheet(
-                                ctx,
-                                filterOptions: filterOptions,
-                                visibleCourses: visibleCourses,
-                                liveTiers: liveTiers,
-                                isGeneralLevel: isGeneralLevel,
-                                studentRank: studentRank,
-                              ),
-                              borderRadius: BorderRadius.circular(12),
-                              child: AnimatedContainer(
-                                duration: const Duration(milliseconds: 180),
-                                padding: const EdgeInsets.all(8),
-                                decoration: BoxDecoration(
-                                  color: hasFilter
-                                      ? AppTheme.primaryOrange
-                                      : AppColors.creamWarm,
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(
-                                    color: hasFilter
-                                        ? AppTheme.primaryOrange
-                                        : AppColors.borderWarmSand,
+      body: SafeArea(
+        bottom: false,
+        child: RefreshIndicator(
+          onRefresh: () async {
+            await Future.wait([
+              courseProvider.fetchCourses(
+                level: _selectedLevelFilter,
+                access: _accessFilter,
+                forceRefresh: true,
+              ),
+              statsProvider.fetchLevelsAndOffers(),
+            ]);
+          },
+          color: AppTheme.primaryOrange,
+          backgroundColor: AppColors.white,
+          child: courseProvider.isLoading
+              ? const ShimmerListSkeleton(showHeaderChips: true)
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Top Bar: Level & Track Filter Pills
+                    Container(
+                      width: double.infinity,
+                      color: AppColors.white,
+                      padding: const EdgeInsets.only(top: 10, bottom: 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            child: Row(
+                              children: [
+                                const Expanded(
+                                  child: Text(
+                                    'Browse by level & track',
+                                    style: TextStyle(
+                                      color: AppColors.inkEspresso,
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: -0.2,
+                                    ),
                                   ),
                                 ),
-                                child: Icon(
-                                  Icons.tune_rounded,
-                                  size: 18,
-                                  color: hasFilter
-                                      ? Colors.white
-                                      : AppColors.inkEspresso,
+                                Builder(
+                                  builder: (ctx) {
+                                    final hasFilter =
+                                        _selectedLevelFilter != 'ALL' ||
+                                            _accessFilter != 'ALL';
+                                    return InkWell(
+                                      onTap: () => _showCourseFilterSheet(
+                                        ctx,
+                                        filterOptions: filterOptions,
+                                        visibleCourses: visibleCourses,
+                                        liveTiers: liveTiers,
+                                        isGeneralLevel: isGeneralLevel,
+                                        studentRank: studentRank,
+                                      ),
+                                      borderRadius: BorderRadius.circular(12),
+                                      child: AnimatedContainer(
+                                        duration:
+                                            const Duration(milliseconds: 180),
+                                        padding: const EdgeInsets.all(8),
+                                        decoration: BoxDecoration(
+                                          color: hasFilter
+                                              ? AppTheme.primaryOrange
+                                              : AppColors.creamWarm,
+                                          borderRadius:
+                                              BorderRadius.circular(12),
+                                          border: Border.all(
+                                            color: hasFilter
+                                                ? AppTheme.primaryOrange
+                                                : AppColors.borderWarmSand,
+                                          ),
+                                        ),
+                                        child: Icon(
+                                          Icons.filter_alt_outlined,
+                                          size: 18,
+                                          color: hasFilter
+                                              ? Colors.white
+                                              : AppColors.inkEspresso,
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    const Divider(height: 1, color: AppColors.borderWarmSand),
+
+                    // Main Scrollable Content
+                    Expanded(
+                      child: ListView(
+                        padding: Responsive.pagePadding(context, top: 14),
+                        children: [
+                          // 1. Compact Featured Banners
+                          if (featuredCourses.isNotEmpty) ...[
+                            SizedBox(
+                              height: Responsive.value(
+                                context,
+                                small: 136.0,
+                                regular: 144.0,
+                                large: 154.0,
+                                tablet: 168.0,
+                              ),
+                              child: ListView.builder(
+                                scrollDirection: Axis.horizontal,
+                                itemCount: featuredCourses.length,
+                                itemBuilder: (ctx, index) {
+                                  final bannerCourse = featuredCourses[index];
+                                  final isUnlocked =
+                                      isCourseUnlockedForLevel(bannerCourse);
+                                  return _buildPromoBannerCard(
+                                    context,
+                                    bannerCourse,
+                                    isUnlocked,
+                                    index,
+                                  );
+                                },
+                              ),
+                            ),
+                            const SizedBox(height: 18),
+                          ],
+
+                          // 2. Clean Section Heading
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                _selectedLevelFilter == 'ALL'
+                                    ? 'All Courses'
+                                    : _selectedLevelFilter == 'INDIVIDUAL'
+                                        ? 'Individual Courses'
+                                        : '$_selectedLevelFilter Courses',
+                                style: const TextStyle(
+                                  color: AppColors.inkEspresso,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -0.3,
                                 ),
                               ),
-                            );
-                          },
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            const Divider(height: 1, color: AppColors.borderWarmSand),
-
-            // Main Scrollable Content
-            Expanded(
-              child: ListView(
-                padding: Responsive.pagePadding(context, top: 14),
-                children: [
-                  // 1. Compact Featured Banners
-                  if (featuredCourses.isNotEmpty) ...[
-                    SizedBox(
-                      height: Responsive.value(
-                        context,
-                        small: 136.0,
-                        regular: 144.0,
-                        large: 154.0,
-                        tablet: 168.0,
-                      ),
-                      child: ListView.builder(
-                        scrollDirection: Axis.horizontal,
-                        itemCount: featuredCourses.length,
-                        itemBuilder: (ctx, index) {
-                          final bannerCourse = featuredCourses[index];
-                          final isUnlocked =
-                              isCourseUnlockedForLevel(bannerCourse);
-                          return _buildPromoBannerCard(
-                            context,
-                            bannerCourse,
-                            isUnlocked,
-                            index,
-                          );
-                        },
-                      ),
-                    ),
-                    const SizedBox(height: 18),
-                  ],
-
-                  // 2. Clean Section Heading
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        _selectedLevelFilter == 'ALL'
-                            ? 'All Courses'
-                            : _selectedLevelFilter == 'INDIVIDUAL'
-                                ? 'Individual Courses'
-                                : '$_selectedLevelFilter Courses',
-                        style: const TextStyle(
-                          color: AppColors.inkEspresso,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.3,
-                        ),
-                      ),
-                      Text(
-                        '${filteredCourses.length} courses',
-                        style: const TextStyle(
-                          color: AppColors.mutedWarm,
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-
-                  // 3. Clean 2-Column Course Grid (Course Name + Cover + Level)
-                  if (filteredCourses.isEmpty)
-                    Container(
-                      padding: const EdgeInsets.symmetric(vertical: 36),
-                      decoration: BoxDecoration(
-                        color: AppColors.white,
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: AppColors.borderWarmSand),
-                      ),
-                      child: const Center(
-                        child: Text(
-                          'No courses found in this category.',
-                          style: TextStyle(
-                            color: AppColors.mutedWarm,
-                            fontSize: 13,
+                              Text(
+                                '${filteredCourses.length} courses',
+                                style: const TextStyle(
+                                  color: AppColors.mutedWarm,
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
                           ),
-                        ),
+                          const SizedBox(height: 12),
+
+                          // 3. Clean 2-Column Course Grid (Course Name + Cover + Level)
+                          if (filteredCourses.isEmpty)
+                            Container(
+                              padding: const EdgeInsets.symmetric(vertical: 36),
+                              decoration: BoxDecoration(
+                                color: AppColors.white,
+                                borderRadius: BorderRadius.circular(18),
+                                border:
+                                    Border.all(color: AppColors.borderWarmSand),
+                              ),
+                              child: const Center(
+                                child: Text(
+                                  'No courses found in this category.',
+                                  style: TextStyle(
+                                    color: AppColors.mutedWarm,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ),
+                            )
+                          else
+                            GridView.builder(
+                              shrinkWrap: true,
+                              physics: const NeverScrollableScrollPhysics(),
+                              itemCount: filteredCourses.length,
+                              gridDelegate:
+                                  SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: Responsive.gridColumns(context),
+                                mainAxisSpacing: 12,
+                                crossAxisSpacing: 12,
+                                childAspectRatio:
+                                    Responsive.courseCardAspectRatio(context),
+                              ),
+                              itemBuilder: (ctx, idx) {
+                                final course = filteredCourses[idx];
+                                final isUnlocked =
+                                    isCourseUnlockedForLevel(course);
+                                return _buildCompactCourseGridCard(
+                                  context,
+                                  course,
+                                  isGeneralLevel: isGeneralLevel,
+                                  isUnlocked: isUnlocked,
+                                  liveTiers: liveTiers,
+                                );
+                              },
+                            ),
+                        ],
                       ),
-                    )
-                  else
-                    GridView.builder(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      itemCount: filteredCourses.length,
-                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: Responsive.gridColumns(context),
-                        mainAxisSpacing: 12,
-                        crossAxisSpacing: 12,
-                        childAspectRatio:
-                            Responsive.courseCardAspectRatio(context),
-                      ),
-                      itemBuilder: (ctx, idx) {
-                        final course = filteredCourses[idx];
-                        final isUnlocked = isCourseUnlockedForLevel(course);
-                        return _buildCompactCourseGridCard(
-                          context,
-                          course,
-                          isGeneralLevel: isGeneralLevel,
-                          isUnlocked: isUnlocked,
-                          liveTiers: liveTiers,
-                        );
-                      },
                     ),
-                ],
-              ),
-            ),
-          ],
+                  ],
+                ),
         ),
       ),
     );
@@ -359,196 +370,198 @@ class _CoursesScreenState extends State<CoursesScreen> {
         isScrollControlled: true,
         backgroundColor: Colors.transparent,
         builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheetState) {
-          return Container(
-            padding: EdgeInsets.fromLTRB(
-              20,
-              14,
-              20,
-              20 + MediaQuery.of(ctx).padding.bottom,
-            ),
-            decoration: const BoxDecoration(
-              color: AppColors.creamWarm,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-              border: Border(
-                top: BorderSide(color: AppColors.borderWarmSand, width: 1.2),
+          builder: (ctx, setSheetState) {
+            return Container(
+              padding: EdgeInsets.fromLTRB(
+                20,
+                14,
+                20,
+                20 + MediaQuery.of(ctx).padding.bottom,
               ),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 42,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: AppColors.borderWarmSand,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
+              decoration: const BoxDecoration(
+                color: AppColors.creamWarm,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+                border: Border(
+                  top: BorderSide(color: AppColors.borderWarmSand, width: 1.2),
                 ),
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.tune_rounded,
-                      color: AppTheme.primaryOrange,
-                      size: 20,
-                    ),
-                    const SizedBox(width: 8),
-                    const Expanded(
-                      child: Text(
-                        'Filter Courses',
-                        style: TextStyle(
-                          color: AppColors.inkEspresso,
-                          fontSize: 17,
-                          fontWeight: FontWeight.w900,
-                        ),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 42,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: AppColors.borderWarmSand,
+                        borderRadius: BorderRadius.circular(2),
                       ),
                     ),
-                    TextButton(
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.filter_alt_outlined,
+                        color: AppTheme.primaryOrange,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 8),
+                      const Expanded(
+                        child: Text(
+                          'Filter Courses',
+                          style: TextStyle(
+                            color: AppColors.inkEspresso,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () {
+                          setSheetState(() {
+                            tempLevel = 'ALL';
+                            tempAccess = 'ALL';
+                          });
+                        },
+                        child: const Text(
+                          'Reset',
+                          style: TextStyle(
+                            color: AppTheme.primaryOrange,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Course Level',
+                    style: TextStyle(
+                      color: AppColors.inkEspresso,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: filterOptions.map((f) {
+                      final selected = tempLevel == f;
+                      String label;
+                      if (f == 'ALL') {
+                        label = 'All Levels';
+                      } else if (f == 'INDIVIDUAL') {
+                        label = 'Individual';
+                      } else {
+                        final tierMatch = liveTiers
+                            .where((t) => LevelHelper.getLevelCode(t.code) == f)
+                            .firstOrNull;
+                        label = (tierMatch != null &&
+                                tierMatch.name.trim().isNotEmpty)
+                            ? '$f · ${tierMatch.name.trim()}'
+                            : f;
+                      }
+                      return ChoiceChip(
+                        label: Text(label),
+                        selected: selected,
+                        selectedColor: AppTheme.primaryOrange,
+                        backgroundColor: AppColors.white,
+                        labelStyle: TextStyle(
+                          color:
+                              selected ? Colors.white : AppColors.inkEspresso,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                        side: BorderSide(
+                          color: selected
+                              ? AppTheme.primaryOrange
+                              : AppColors.borderWarmSand,
+                        ),
+                        onSelected: (_) => setSheetState(() => tempLevel = f),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Access Status',
+                    style: TextStyle(
+                      color: AppColors.inkEspresso,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      ('ALL', 'All Courses'),
+                      ('UNLOCKED', 'Unlocked'),
+                      ('LOCKED', 'Locked'),
+                    ].map((item) {
+                      final selected = tempAccess == item.$1;
+                      return ChoiceChip(
+                        label: Text(item.$2),
+                        selected: selected,
+                        selectedColor: AppTheme.primaryOrange,
+                        backgroundColor: AppColors.white,
+                        labelStyle: TextStyle(
+                          color:
+                              selected ? Colors.white : AppColors.inkEspresso,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                        side: BorderSide(
+                          color: selected
+                              ? AppTheme.primaryOrange
+                              : AppColors.borderWarmSand,
+                        ),
+                        onSelected: (_) =>
+                            setSheetState(() => tempAccess = item.$1),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 20),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: ElevatedButton(
                       onPressed: () {
-                        setSheetState(() {
-                          tempLevel = 'ALL';
-                          tempAccess = 'ALL';
+                        setState(() {
+                          _selectedLevelFilter = tempLevel;
+                          _accessFilter = tempAccess;
                         });
+                        Navigator.pop(ctx);
+                        context.read<CourseProvider>().fetchCourses(
+                              level: tempLevel,
+                              access: tempAccess,
+                              forceRefresh: true,
+                            );
                       },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppTheme.primaryOrange,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
                       child: const Text(
-                        'Reset',
+                        'Apply Filter',
                         style: TextStyle(
-                          color: AppTheme.primaryOrange,
                           fontWeight: FontWeight.w800,
+                          fontSize: 14,
                         ),
                       ),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                const Text(
-                  'Course Level',
-                  style: TextStyle(
-                    color: AppColors.inkEspresso,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
                   ),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: filterOptions.map((f) {
-                    final selected = tempLevel == f;
-                    String label;
-                    if (f == 'ALL') {
-                      label = 'All Levels';
-                    } else if (f == 'INDIVIDUAL') {
-                      label = 'Individual';
-                    } else {
-                      final tierMatch = liveTiers
-                          .where((t) => LevelHelper.getLevelCode(t.code) == f)
-                          .firstOrNull;
-                      label = (tierMatch != null &&
-                              tierMatch.name.trim().isNotEmpty)
-                          ? '$f · ${tierMatch.name.trim()}'
-                          : f;
-                    }
-                    return ChoiceChip(
-                      label: Text(label),
-                      selected: selected,
-                      selectedColor: AppTheme.primaryOrange,
-                      backgroundColor: AppColors.white,
-                      labelStyle: TextStyle(
-                        color: selected ? Colors.white : AppColors.inkEspresso,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                      ),
-                      side: BorderSide(
-                        color: selected
-                            ? AppTheme.primaryOrange
-                            : AppColors.borderWarmSand,
-                      ),
-                      onSelected: (_) => setSheetState(() => tempLevel = f),
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 16),
-                const Text(
-                  'Access Status',
-                  style: TextStyle(
-                    color: AppColors.inkEspresso,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    ('ALL', 'All Courses'),
-                    ('UNLOCKED', 'Unlocked'),
-                    ('LOCKED', 'Locked'),
-                  ].map((item) {
-                    final selected = tempAccess == item.$1;
-                    return ChoiceChip(
-                      label: Text(item.$2),
-                      selected: selected,
-                      selectedColor: AppTheme.primaryOrange,
-                      backgroundColor: AppColors.white,
-                      labelStyle: TextStyle(
-                        color: selected ? Colors.white : AppColors.inkEspresso,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                      ),
-                      side: BorderSide(
-                        color: selected
-                            ? AppTheme.primaryOrange
-                            : AppColors.borderWarmSand,
-                      ),
-                      onSelected: (_) =>
-                          setSheetState(() => tempAccess = item.$1),
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 20),
-                SizedBox(
-                  width: double.infinity,
-                  height: 48,
-                  child: ElevatedButton(
-                    onPressed: () {
-                      setState(() {
-                        _selectedLevelFilter = tempLevel;
-                        _accessFilter = tempAccess;
-                      });
-                      Navigator.pop(ctx);
-                      context.read<CourseProvider>().fetchCourses(
-                            level: tempLevel,
-                            access: tempAccess,
-                            forceRefresh: true,
-                          );
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppTheme.primaryOrange,
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    child: const Text(
-                      'Apply Filter',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 14,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
-      ),
+                ],
+              ),
+            );
+          },
+        ),
       );
     } finally {
       restoreBottomBar?.call();
@@ -680,9 +693,8 @@ class _CoursesScreenState extends State<CoursesScreen> {
                             ? Icons.play_arrow_rounded
                             : Icons.lock_outline_rounded,
                         size: 15,
-                        color: isUnlocked
-                            ? AppColors.emerald
-                            : AppColors.primary,
+                        color:
+                            isUnlocked ? AppColors.emerald : AppColors.primary,
                       ),
                     ),
                   ),
@@ -759,196 +771,198 @@ class _CoursesScreenState extends State<CoursesScreen> {
         isScrollControlled: true,
         backgroundColor: Colors.transparent,
         builder: (ctx) => Container(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(ctx).size.height * 0.84,
-        ),
-        decoration: const BoxDecoration(
-          color: AppColors.cream,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-          border: Border(top: BorderSide(color: AppColors.border, width: 1.2)),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              margin: const EdgeInsets.only(top: 12, bottom: 8),
-              width: 44,
-              height: 4,
-              decoration: BoxDecoration(
-                color: AppColors.inputBorder,
-                borderRadius: BorderRadius.circular(2),
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(ctx).size.height * 0.84,
+          ),
+          decoration: const BoxDecoration(
+            color: AppColors.cream,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+            border:
+                Border(top: BorderSide(color: AppColors.border, width: 1.2)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                margin: const EdgeInsets.only(top: 12, bottom: 8),
+                width: 44,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppColors.inputBorder,
+                  borderRadius: BorderRadius.circular(2),
+                ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 4, 16, 10),
-              child: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.accentPeach,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      '$targetTier COURSE',
-                      style: const TextStyle(
-                        color: AppColors.primary,
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                  const Spacer(),
-                  IconButton(
-                    onPressed: () => Navigator.pop(ctx),
-                    icon: const Icon(
-                      Icons.close_rounded,
-                      color: AppColors.textMuted,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Flexible(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 16, 10),
+                child: Row(
                   children: [
-                    if (imgUrl.isNotEmpty) ...[
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(16),
-                        child: Image.network(
-                          imgUrl,
-                          height: 160,
-                          width: double.infinity,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                        ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 4,
                       ),
-                      const SizedBox(height: 14),
-                    ],
-                    Text(
-                      course.title,
-                      style: const TextStyle(
-                        color: AppColors.textPrimary,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w900,
+                      decoration: BoxDecoration(
+                        color: AppColors.accentPeach,
+                        borderRadius: BorderRadius.circular(8),
                       ),
-                    ),
-                    if (course.description.isNotEmpty) ...[
-                      const SizedBox(height: 6),
-                      Text(
-                        course.description,
+                      child: Text(
+                        '$targetTier COURSE',
                         style: const TextStyle(
-                          color: AppColors.textSecondary,
-                          fontSize: 13,
-                          height: 1.45,
-                        ),
-                      ),
-                    ],
-                    if (course.chapters.isNotEmpty) ...[
-                      const SizedBox(height: 16),
-                      Text(
-                        'Course Topics (${course.chapters.length})',
-                        style: const TextStyle(
-                          color: AppColors.textPrimary,
-                          fontSize: 14,
+                          color: AppColors.primary,
+                          fontSize: 10.5,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
-                      const SizedBox(height: 8),
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: AppColors.cardSurface,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: AppColors.border),
-                        ),
-                        child: Column(
-                          children: course.chapters
-                              .map(
-                                (ch) => Padding(
-                                  padding:
-                                      const EdgeInsets.symmetric(vertical: 5),
-                                  child: Row(
-                                    children: [
-                                      const Icon(
-                                        Icons.lock_outline_rounded,
-                                        size: 15,
-                                        color: AppColors.textMuted,
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: Text(
-                                          ch.title,
-                                          style: const TextStyle(
-                                            color: AppColors.textPrimary,
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              )
-                              .toList(),
-                        ),
+                    ),
+                    const Spacer(),
+                    IconButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      icon: const Icon(
+                        Icons.close_rounded,
+                        color: AppColors.textMuted,
                       ),
-                    ],
+                    ),
                   ],
                 ),
               ),
-            ),
-            Container(
-              padding: EdgeInsets.fromLTRB(
-                16,
-                12,
-                16,
-                14 + MediaQuery.of(ctx).padding.bottom,
-              ),
-              decoration: const BoxDecoration(
-                color: AppColors.cardSurface,
-                border: Border(top: BorderSide(color: AppColors.divider)),
-              ),
-              child: SizedBox(
-                width: double.infinity,
-                height: 48,
-                child: ElevatedButton.icon(
-                  onPressed: () {
-                    Navigator.pop(ctx);
-                    TierPurchaseDialog.show(
-                      context,
-                      preselectedTier: targetTier,
-                      tiers: liveTiers.cast(),
-                    );
-                  },
-                  icon: const Icon(Icons.lock_open_rounded, size: 18),
-                  label: Text(
-                    'Enroll & Purchase ($targetTier)',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 13.5,
-                    ),
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (imgUrl.isNotEmpty) ...[
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(16),
+                          child: Image.network(
+                            imgUrl,
+                            height: 160,
+                            width: double.infinity,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) =>
+                                const SizedBox.shrink(),
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                      ],
+                      Text(
+                        course.title,
+                        style: const TextStyle(
+                          color: AppColors.textPrimary,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                      if (course.description.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          course.description,
+                          style: const TextStyle(
+                            color: AppColors.textSecondary,
+                            fontSize: 13,
+                            height: 1.45,
+                          ),
+                        ),
+                      ],
+                      if (course.chapters.isNotEmpty) ...[
+                        const SizedBox(height: 16),
+                        Text(
+                          'Course Topics (${course.chapters.length})',
+                          style: const TextStyle(
+                            color: AppColors.textPrimary,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: AppColors.cardSurface,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: AppColors.border),
+                          ),
+                          child: Column(
+                            children: course.chapters
+                                .map(
+                                  (ch) => Padding(
+                                    padding:
+                                        const EdgeInsets.symmetric(vertical: 5),
+                                    child: Row(
+                                      children: [
+                                        const Icon(
+                                          Icons.lock_outline_rounded,
+                                          size: 15,
+                                          color: AppColors.textMuted,
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            ch.title,
+                                            style: const TextStyle(
+                                              color: AppColors.textPrimary,
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                )
+                                .toList(),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              Container(
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  12,
+                  16,
+                  14 + MediaQuery.of(ctx).padding.bottom,
+                ),
+                decoration: const BoxDecoration(
+                  color: AppColors.cardSurface,
+                  border: Border(top: BorderSide(color: AppColors.divider)),
+                ),
+                child: SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: ElevatedButton.icon(
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      TierPurchaseDialog.show(
+                        context,
+                        preselectedTier: targetTier,
+                        tiers: liveTiers.cast(),
+                      );
+                    },
+                    icon: const Icon(Icons.lock_open_rounded, size: 18),
+                    label: Text(
+                      'Enroll & Purchase ($targetTier)',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13.5,
+                      ),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
-      ),
       );
     } finally {
       restoreBottomBar?.call();
@@ -956,11 +970,11 @@ class _CoursesScreenState extends State<CoursesScreen> {
   }
 
   Widget _buildPromoBannerCard(
-      BuildContext context,
-      Course course,
-      bool isUnlocked,
-      int index,
-      ) {
+    BuildContext context,
+    Course course,
+    bool isUnlocked,
+    int index,
+  ) {
     final List<Color> bannerColors = [
       AppColors.espressoDeep, // Rich espresso bronze
       AppColors.plumDeep, // Deep resin berry-plum
@@ -971,8 +985,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
         ? course.image!
         : course.flyerImage!;
 
-    final bannerWidth =
-        (Responsive.width(context) * 0.76).clamp(230.0, 320.0);
+    final bannerWidth = (Responsive.width(context) * 0.76).clamp(230.0, 320.0);
 
     return GestureDetector(
       onTap: () => _handleCourseAction(context, course, isUnlocked),
@@ -1013,15 +1026,16 @@ class _CoursesScreenState extends State<CoursesScreen> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
                       color: AppTheme.primaryOrange,
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
                       (course.levelCode == null ||
-                          course.levelCode == 'NONE' ||
-                          course.levelCode!.isEmpty)
+                              course.levelCode == 'NONE' ||
+                              course.levelCode!.isEmpty)
                           ? 'FEATURED MASTERCLASS'
                           : 'LEVEL ${course.levelCode}',
                       style: const TextStyle(
@@ -1060,10 +1074,10 @@ class _CoursesScreenState extends State<CoursesScreen> {
   }
 
   Widget _buildCourseraStyleCourseCard(
-      BuildContext context,
-      Course course,
-      bool isUnlocked,
-      ) {
+    BuildContext context,
+    Course course,
+    bool isUnlocked,
+  ) {
     final lvl = course.levelCode ?? 'NONE';
     final isStandalone = lvl == 'NONE' || lvl.isEmpty;
 
@@ -1071,11 +1085,13 @@ class _CoursesScreenState extends State<CoursesScreen> {
     bool isUpcoming = false;
     if (isStandalone) {
       final now = DateTime.now();
-      if (course.validityEndDate != null && course.validityEndDate!.isNotEmpty) {
+      if (course.validityEndDate != null &&
+          course.validityEndDate!.isNotEmpty) {
         final end = DateTime.tryParse(course.validityEndDate!);
         if (end != null && now.isAfter(end)) isExpired = true;
       }
-      if (course.validityStartDate != null && course.validityStartDate!.isNotEmpty) {
+      if (course.validityStartDate != null &&
+          course.validityStartDate!.isNotEmpty) {
         final start = DateTime.tryParse(course.validityStartDate!);
         if (start != null && now.isBefore(start)) isUpcoming = true;
       }
@@ -1084,8 +1100,8 @@ class _CoursesScreenState extends State<CoursesScreen> {
     final thumbUrl = (course.image != null && course.image!.isNotEmpty)
         ? course.image!
         : (course.flyerImage != null && course.flyerImage!.isNotEmpty
-        ? course.flyerImage!
-        : null);
+            ? course.flyerImage!
+            : null);
 
     return GestureDetector(
       onTap: () => _handleCourseAction(
@@ -1102,7 +1118,9 @@ class _CoursesScreenState extends State<CoursesScreen> {
           color: AppColors.white,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: isExpired ? Colors.red.withOpacity(0.35) : AppColors.borderWarmSand,
+            color: isExpired
+                ? Colors.red.withOpacity(0.35)
+                : AppColors.borderWarmSand,
           ),
           boxShadow: [
             BoxShadow(
@@ -1128,12 +1146,13 @@ class _CoursesScreenState extends State<CoursesScreen> {
                     borderRadius: BorderRadius.circular(10),
                     child: thumbUrl != null
                         ? Image.network(
-                      thumbUrl,
-                      width: 78,
-                      height: 78,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => _buildSquarePlaceholder(),
-                    )
+                            thumbUrl,
+                            width: 78,
+                            height: 78,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) =>
+                                _buildSquarePlaceholder(),
+                          )
                         : _buildSquarePlaceholder(),
                   ),
                   if (thumbUrl != null)
@@ -1164,14 +1183,20 @@ class _CoursesScreenState extends State<CoursesScreen> {
                   Row(
                     children: [
                       Icon(
-                        isStandalone ? Icons.auto_awesome_rounded : Icons.verified_rounded,
+                        isStandalone
+                            ? Icons.auto_awesome_rounded
+                            : Icons.verified_rounded,
                         size: 13,
-                        color: isStandalone ? AppColors.accentPlum : AppColors.accentRoseTerracotta,
+                        color: isStandalone
+                            ? AppColors.accentPlum
+                            : AppColors.accentRoseTerracotta,
                       ),
                       const SizedBox(width: 4),
                       Expanded(
                         child: Text(
-                          isStandalone ? 'Ravishing Masterclass' : 'Level $lvl Track',
+                          isStandalone
+                              ? 'Ravishing Masterclass'
+                              : 'Level $lvl Track',
                           style: const TextStyle(
                             color: AppColors.mutedWarm,
                             fontSize: 11,
@@ -1181,15 +1206,17 @@ class _CoursesScreenState extends State<CoursesScreen> {
                         ),
                       ),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(
                           color: isUnlocked
                               ? Colors.green.withOpacity(0.12)
                               : isExpired
-                              ? Colors.red.withOpacity(0.12)
-                              : isUpcoming
-                              ? Colors.blue.withOpacity(0.12)
-                              : AppTheme.primaryOrange.withOpacity(0.14),
+                                  ? Colors.red.withOpacity(0.12)
+                                  : isUpcoming
+                                      ? Colors.blue.withOpacity(0.12)
+                                      : AppTheme.primaryOrange
+                                          .withOpacity(0.14),
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Row(
@@ -1199,40 +1226,41 @@ class _CoursesScreenState extends State<CoursesScreen> {
                               isUnlocked
                                   ? Icons.lock_open_rounded
                                   : isExpired
-                                  ? Icons.error_outline_rounded
-                                  : isUpcoming
-                                  ? Icons.schedule_rounded
-                                  : Icons.lock_rounded,
+                                      ? Icons.error_outline_rounded
+                                      : isUpcoming
+                                          ? Icons.schedule_rounded
+                                          : Icons.lock_rounded,
                               size: 11,
                               color: isUnlocked
                                   ? Colors.green.shade800
                                   : isExpired
-                                  ? Colors.red.shade700
-                                  : isUpcoming
-                                  ? Colors.blue.shade700
-                                  : AppColors.accentRoseTerracotta,
+                                      ? Colors.red.shade700
+                                      : isUpcoming
+                                          ? Colors.blue.shade700
+                                          : AppColors.accentRoseTerracotta,
                             ),
                             const SizedBox(width: 3),
                             Text(
                               isUnlocked
                                   ? 'Unlocked'
                                   : isExpired
-                                  ? 'Expired'
-                                  : isUpcoming
-                                  ? 'Upcoming'
-                                  : (course.price != null && course.price!.isNotEmpty
-                                  ? course.price!
-                                  : 'Locked'),
+                                      ? 'Expired'
+                                      : isUpcoming
+                                          ? 'Upcoming'
+                                          : (course.price != null &&
+                                                  course.price!.isNotEmpty
+                                              ? course.price!
+                                              : 'Locked'),
                               style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w700,
                                 color: isUnlocked
                                     ? Colors.green.shade800
                                     : isExpired
-                                    ? Colors.red.shade700
-                                    : isUpcoming
-                                    ? Colors.blue.shade700
-                                    : AppColors.accentRoseTerracotta,
+                                        ? Colors.red.shade700
+                                        : isUpcoming
+                                            ? Colors.blue.shade700
+                                            : AppColors.accentRoseTerracotta,
                               ),
                             ),
                           ],
@@ -1273,18 +1301,18 @@ class _CoursesScreenState extends State<CoursesScreen> {
                         isUnlocked
                             ? 'Start →'
                             : isExpired
-                            ? 'Renew →'
-                            : isUpcoming
-                            ? 'Soon'
-                            : 'Enroll & Purchase →',
+                                ? 'Renew →'
+                                : isUpcoming
+                                    ? 'Soon'
+                                    : 'Enroll & Purchase →',
                         style: TextStyle(
                           color: isUnlocked
                               ? AppColors.accentRoseTerracotta
                               : isExpired
-                              ? Colors.orange.shade800
-                              : isUpcoming
-                              ? Colors.blue.shade700
-                              : AppTheme.primaryOrange,
+                                  ? Colors.orange.shade800
+                                  : isUpcoming
+                                      ? Colors.blue.shade700
+                                      : AppTheme.primaryOrange,
                           fontSize: 12,
                           fontWeight: FontWeight.w800,
                         ),
@@ -1301,12 +1329,12 @@ class _CoursesScreenState extends State<CoursesScreen> {
   }
 
   void _handleCourseAction(
-      BuildContext context,
-      Course course,
-      bool isUnlocked, {
-        bool isExpired = false,
-        bool isUpcoming = false,
-      }) {
+    BuildContext context,
+    Course course,
+    bool isUnlocked, {
+    bool isExpired = false,
+    bool isUpcoming = false,
+  }) {
     final lvl = course.levelCode ?? 'NONE';
     final isStandalone = lvl == 'NONE' || lvl.isEmpty;
 
@@ -1316,18 +1344,16 @@ class _CoursesScreenState extends State<CoursesScreen> {
         MaterialPageRoute(builder: (_) => CourseDetailScreen(course: course)),
       );
     } else if (isStandalone && isExpired) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Enrollment for this course has closed.'),
-          backgroundColor: AppColors.error,
-        ),
+      AppSnackBar.show(
+        context,
+        message: 'Enrollment for this course has closed.',
+        type: AppSnackBarType.error,
       );
     } else if (isStandalone && isUpcoming) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Enrollment for this course will open soon.'),
-          backgroundColor: Colors.blueAccent,
-        ),
+      AppSnackBar.show(
+        context,
+        message: 'Enrollment for this course will open soon.',
+        type: AppSnackBarType.info,
       );
     } else if (isStandalone) {
       CoursePurchaseSheet.show(context, course: course);
@@ -1345,7 +1371,8 @@ class _CoursesScreenState extends State<CoursesScreen> {
       height: 78,
       color: AppColors.sectionTint,
       child: const Center(
-        child: Icon(Icons.palette_rounded, color: AppColors.accentRoseTerracotta, size: 30),
+        child: Icon(Icons.palette_rounded,
+            color: AppColors.accentRoseTerracotta, size: 30),
       ),
     );
   }

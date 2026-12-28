@@ -8,6 +8,7 @@ import '../../providers/auth_provider.dart';
 import '../../providers/course_provider.dart';
 import '../../providers/stats_provider.dart';
 import '../common/app_shimmer.dart';
+import '../common/app_snackbar.dart';
 import '../common/course_purchase_sheet.dart';
 import '../common/tier_purchase_dialog.dart';
 import 'course_detail_screen.dart';
@@ -84,7 +85,9 @@ class _CoursesScreenState extends State<CoursesScreen> {
 
     return Scaffold(
       backgroundColor: Colors.white,
-      body: RefreshIndicator(
+      body: SafeArea(
+        bottom: false,
+        child: RefreshIndicator(
         onRefresh: () => courseProvider.fetchCourses(),
         color: AppTheme.primaryOrange,
         child: courseProvider.isLoading
@@ -318,6 +321,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
             ),
           ],
         ),
+      ),
       ),
     );
   }
@@ -654,18 +658,16 @@ class _CoursesScreenState extends State<CoursesScreen> {
         MaterialPageRoute(builder: (_) => CourseDetailScreen(course: course)),
       );
     } else if (isStandalone && isExpired) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Enrollment for this course has closed.'),
-          backgroundColor: AppColors.error,
-        ),
+      AppSnackBar.show(
+        context,
+        message: 'Enrollment for this course has closed.',
+        type: AppSnackBarType.error,
       );
     } else if (isStandalone && isUpcoming) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Enrollment for this course will open soon.'),
-          backgroundColor: Colors.blueAccent,
-        ),
+      AppSnackBar.show(
+        context,
+        message: 'Enrollment for this course will open soon.',
+        type: AppSnackBarType.info,
       );
     } else if (isStandalone) {
       CoursePurchaseSheet.show(context, course: course);

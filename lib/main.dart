@@ -85,8 +85,10 @@ class _AuthGateState extends State<AuthGate> {
     if (auth.isCheckingAuth) {
       return const Scaffold(
         backgroundColor: AppTheme.bglight,
-        body: Center(
-          child: CircularProgressIndicator(color: AppTheme.primary),
+        body: SafeArea(
+          child: Center(
+            child: CircularProgressIndicator(color: AppTheme.primary),
+          ),
         ),
       );
     }

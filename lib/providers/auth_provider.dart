@@ -30,12 +30,20 @@ class AuthProvider with ChangeNotifier {
     return _inFlightCheckAuth!;
   }
 
+  static bool _isStudentRole(String role) =>
+      role.trim().toLowerCase() == 'student';
+
   Future<void> _checkAuthImpl() async {
     debugPrint('[AUTH] Checking existing user session...');
     final token = await TokenStorage.getToken();
     if (token != null && token.isNotEmpty) {
       // Restore cached user immediately so UI opens without waiting on network
       await _loadCachedUser();
+      if (_user != null && !_isStudentRole(_user!.role)) {
+        debugPrint('[AUTH] Cached user role "${_user!.role}" is not student. Clearing session.');
+        await TokenStorage.clear();
+        _user = null;
+      }
       if (_user != null && _isCheckingAuth) {
         _isCheckingAuth = false;
         notifyListeners();
@@ -47,11 +55,18 @@ class AuthProvider with ChangeNotifier {
         if (response.statusCode == 200) {
           final data = jsonDecode(response.body);
           final userMap = data['user'] ?? data;
-          _user = User.fromJson(userMap is Map<String, dynamic>
+          final parsedUser = User.fromJson(userMap is Map<String, dynamic>
               ? userMap
               : Map<String, dynamic>.from(userMap as Map));
-          await TokenStorage.saveUser(jsonEncode(_user!.toJson()));
-          debugPrint('[AUTH] Session restored from API for user: ${_user?.name}');
+          if (!_isStudentRole(parsedUser.role)) {
+            debugPrint('[AUTH] Role "${parsedUser.role}" is not allowed in student app. Clearing session.');
+            await TokenStorage.clear();
+            _user = null;
+          } else {
+            _user = parsedUser;
+            await TokenStorage.saveUser(jsonEncode(_user!.toJson()));
+            debugPrint('[AUTH] Session restored from API for user: ${_user?.name}');
+          }
         } else if (response.statusCode == 401) {
           debugPrint('[AUTH] Token expired or invalid (401). Clearing session.');
           await TokenStorage.clear();
@@ -101,18 +116,26 @@ class AuthProvider with ChangeNotifier {
         final data = jsonDecode(response.body);
         if (data is Map && data['token'] != null) {
           final token = data['token'].toString();
-          await TokenStorage.saveToken(token);
-
           final userMap = data['user'] ?? data;
-          _user = User.fromJson(userMap is Map<String, dynamic>
+          final parsedUser = User.fromJson(userMap is Map<String, dynamic>
               ? userMap
               : Map<String, dynamic>.from(userMap as Map));
-          await TokenStorage.saveUser(jsonEncode(_user!.toJson()));
 
-          debugPrint('[AUTH] Login successful! User: ${_user?.name} (Role: ${_user?.role})');
-          _isLoading = false;
-          notifyListeners();
-          return true;
+          if (!_isStudentRole(parsedUser.role)) {
+            _user = null;
+            _errorMessage =
+                'This app is for students only. Admin or staff accounts cannot sign in here.';
+            debugPrint('[AUTH] Login blocked for non-student role: ${parsedUser.role}');
+          } else {
+            await TokenStorage.saveToken(token);
+            _user = parsedUser;
+            await TokenStorage.saveUser(jsonEncode(_user!.toJson()));
+
+            debugPrint('[AUTH] Login successful! User: ${_user?.name} (Role: ${_user?.role})');
+            _isLoading = false;
+            notifyListeners();
+            return true;
+          }
         } else {
           _errorMessage = 'Invalid response from server: Missing token';
           debugPrint('[AUTH] Login error: $_errorMessage');
@@ -168,18 +191,26 @@ class AuthProvider with ChangeNotifier {
       if (response.statusCode == 200 || response.statusCode == 201) {
         final data = jsonDecode(response.body);
         if (data is Map && data['token'] != null) {
-          await TokenStorage.saveToken(data['token'].toString());
-
           final userMap = data['user'] ?? data;
-          _user = User.fromJson(userMap is Map<String, dynamic>
+          final parsedUser = User.fromJson(userMap is Map<String, dynamic>
               ? userMap
               : Map<String, dynamic>.from(userMap as Map));
-          await TokenStorage.saveUser(jsonEncode(_user!.toJson()));
 
-          debugPrint('[AUTH] Registration successful! User: ${_user?.name}');
-          _isLoading = false;
-          notifyListeners();
-          return true;
+          if (!_isStudentRole(parsedUser.role)) {
+            _user = null;
+            _errorMessage =
+                'This app is for students only. Admin or staff accounts cannot sign in here.';
+            debugPrint('[AUTH] Registration blocked for non-student role: ${parsedUser.role}');
+          } else {
+            await TokenStorage.saveToken(data['token'].toString());
+            _user = parsedUser;
+            await TokenStorage.saveUser(jsonEncode(_user!.toJson()));
+
+            debugPrint('[AUTH] Registration successful! User: ${_user?.name}');
+            _isLoading = false;
+            notifyListeners();
+            return true;
+          }
         }
       }
 

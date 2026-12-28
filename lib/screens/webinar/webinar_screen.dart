@@ -365,7 +365,7 @@ class _WebinarScreenState extends State<WebinarScreen> {
                                   ),
                                   const SizedBox(height: 6),
                                   const Text(
-                                    'Pull down to refresh when new sessions are scheduled.',
+                                    'Check back soon when new sessions are scheduled.',
                                     style: TextStyle(
                                       color: AppColors.textMuted,
                                       fontSize: 12.5,

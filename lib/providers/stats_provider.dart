@@ -531,6 +531,59 @@ class StatsProvider with ChangeNotifier {
     );
   }
 
+  Future<void> markAllNotificationsRead() async {
+    final current = _stats;
+    if (current != null && current.notifications.isNotEmpty) {
+      final hasUnread = current.notifications.any((n) {
+        if (n is Map) {
+          return n['isRead'] != true && n['read'] != true;
+        }
+        return false;
+      });
+      if (hasUnread) {
+        final updatedNotifications = current.notifications.map((n) {
+          if (n is Map) {
+            return {
+              ...Map<String, dynamic>.from(n),
+              'isRead': true,
+              'read': true,
+            };
+          }
+          return n;
+        }).toList();
+
+        _stats = StudentStats(
+          points: current.points,
+          xpPoints: current.xpPoints,
+          streak: current.streak,
+          membershipLevel: current.membershipLevel,
+          rank: current.rank,
+          membershipExpiresAt: current.membershipExpiresAt,
+          isExpired: current.isExpired,
+          daysRemaining: current.daysRemaining,
+          currentTier: current.currentTier,
+          levelTiers: current.levelTiers,
+          weekStatus: current.weekStatus,
+          skills: current.skills,
+          badges: current.badges,
+          portfolios: current.portfolios,
+          milestones: current.milestones,
+          salesRecords: current.salesRecords,
+          courses: current.courses,
+          allCourses: current.allCourses,
+          notifications: updatedNotifications,
+          communityWins: current.communityWins,
+          nextGoal: current.nextGoal,
+        );
+        notifyListeners();
+      }
+    }
+
+    try {
+      await ApiClient.post(Endpoints.markNotificationsRead, body: {});
+    } catch (_) {}
+  }
+
   Future<String?> _syncRoutineWithBackend(List<String> habits) async {
     try {
       final now = DateTime.now();
@@ -645,15 +698,19 @@ class StatsProvider with ChangeNotifier {
     required num amount,
     required String productName,
     required String date,
+    String? imageUrl,
   }) async {
     try {
+      final body = <String, dynamic>{
+        'amount': amount,
+        'productName': productName,
+        'date': date,
+        if (imageUrl != null && imageUrl.trim().isNotEmpty)
+          'imageUrl': imageUrl.trim(),
+      };
       final response = await ApiClient.post(
         Endpoints.studentSales,
-        body: {
-          'amount': amount,
-          'productName': productName,
-          'date': date,
-        },
+        body: body,
       );
       if (response.statusCode == 200 || response.statusCode == 201) {
         await fetchStudentDashboard(silent: true);

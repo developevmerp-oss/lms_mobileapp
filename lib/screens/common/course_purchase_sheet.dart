@@ -11,6 +11,7 @@ import '../../providers/auth_provider.dart';
 import '../../providers/course_provider.dart';
 import '../../providers/stats_provider.dart';
 import '../main_navigation_screen.dart';
+import 'app_snackbar.dart';
 
 class CoursePurchaseSheet extends StatefulWidget {
   final Course course;
@@ -98,11 +99,10 @@ class _CoursePurchaseSheetState extends State<CoursePurchaseSheet> {
     final email = (user?.email ?? '').trim();
 
     if (email.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please log in with a valid email before purchasing.'),
-          backgroundColor: AppColors.error,
-        ),
+      AppSnackBar.show(
+        context,
+        message: 'Please log in with a valid email before purchasing.',
+        type: AppSnackBarType.error,
       );
       return;
     }
@@ -131,14 +131,11 @@ class _CoursePurchaseSheetState extends State<CoursePurchaseSheet> {
     Navigator.of(context).pop();
 
     if (result.isSuccess) {
-      rootMessenger.showSnackBar(
-        SnackBar(
-          behavior: SnackBarBehavior.floating,
-          content: Text(
-            'Payment successful! "$courseTitle" is now unlocked.',
-          ),
-          backgroundColor: AppColors.emerald,
-        ),
+      AppSnackBar.show(
+        context,
+        messenger: rootMessenger,
+        message: 'Payment successful! "$courseTitle" is now unlocked.',
+        type: AppSnackBarType.success,
       );
       try {
         await courseProvider?.fetchCourses();
@@ -147,13 +144,13 @@ class _CoursePurchaseSheetState extends State<CoursePurchaseSheet> {
         await statsProvider?.fetchDashboardStats();
       } catch (_) {}
     } else {
-      rootMessenger.showSnackBar(
-        SnackBar(
-          behavior: SnackBarBehavior.floating,
-          content: Text(result.message),
-          backgroundColor:
-              result.isCancelled ? AppColors.amber : AppColors.error,
-        ),
+      AppSnackBar.show(
+        context,
+        messenger: rootMessenger,
+        message: result.message,
+        type: result.isCancelled
+            ? AppSnackBarType.warning
+            : AppSnackBarType.error,
       );
     }
   }

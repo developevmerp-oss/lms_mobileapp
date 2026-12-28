@@ -5,12 +5,17 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
+import '../../core/api/api_client.dart';
+import '../../core/api/endpoints.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/form_validators.dart';
 import '../../core/utils/level_helper.dart';
+import '../../core/utils/responsive.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/stats_provider.dart';
+import '../common/app_snackbar.dart';
 import '../common/tier_purchase_dialog.dart';
+import '../main_navigation_screen.dart';
 
 
 class NorthstarScreen extends StatefulWidget {
@@ -142,6 +147,9 @@ class _NorthstarScreenState extends State<NorthstarScreen> {
     ]) {
       final val = sale[key]?.toString().trim();
       if (val != null && val.isNotEmpty) {
+        if (val.startsWith('/') && !File(val).existsSync()) {
+          return Endpoints.resolveMediaUrl(val);
+        }
         return val;
       }
     }
@@ -445,9 +453,15 @@ class _NorthstarScreenState extends State<NorthstarScreen> {
     final formKey = GlobalKey<FormState>();
     XFile? pickedImage;
     Uint8List? pickedBytes;
+    String? uploadedImageUrl;
+    bool isUploading = false;
+    bool isSubmitting = false;
+    String? uploadError;
+    final restoreBottomBar = MainNavigationScreen.hideBottomBar(context);
 
     showModalBottomSheet(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: Colors.transparent,
@@ -455,6 +469,7 @@ class _NorthstarScreenState extends State<NorthstarScreen> {
       builder: (ctx) => StatefulBuilder(
         builder: (dialogContext, setDialogState) {
           Future<void> selectImage(ImageSource source) async {
+            if (isUploading || isSubmitting) return;
             try {
               final img = await _picker.pickImage(
                 source: source,
@@ -463,33 +478,91 @@ class _NorthstarScreenState extends State<NorthstarScreen> {
               );
               if (img == null) return;
               final bytes = await img.readAsBytes();
+              if (!ctx.mounted) return;
               setDialogState(() {
                 pickedImage = img;
                 pickedBytes = bytes;
+                uploadedImageUrl = null;
+                uploadError = null;
+                isUploading = true;
               });
-            } catch (_) {}
+
+              final res = await ApiClient.uploadFile(
+                Endpoints.uploadVideo,
+                File(img.path),
+                fieldName: 'video',
+              );
+
+              dynamic decoded;
+              try {
+                decoded = jsonDecode(res.body);
+              } catch (_) {}
+
+              if (!ctx.mounted) return;
+              if (res.statusCode >= 200 &&
+                  res.statusCode < 300 &&
+                  decoded is Map &&
+                  decoded['url'] != null &&
+                  decoded['url'].toString().trim().isNotEmpty) {
+                final resolved = Endpoints.resolveMediaUrl(decoded['url']);
+                setDialogState(() {
+                  uploadedImageUrl = resolved;
+                  isUploading = false;
+                  uploadError = null;
+                });
+              } else {
+                final msg = (decoded is Map ? decoded['message'] : null)
+                        ?.toString() ??
+                    'Failed to upload image. Please try again.';
+                setDialogState(() {
+                  uploadedImageUrl = null;
+                  isUploading = false;
+                  uploadError = msg;
+                });
+              }
+            } catch (_) {
+              if (!ctx.mounted) return;
+              setDialogState(() {
+                uploadedImageUrl = null;
+                isUploading = false;
+                uploadError = 'Failed to upload image. Please try again.';
+              });
+            }
           }
 
           final bottomInset = MediaQuery.viewInsetsOf(dialogContext).bottom;
-          final maxHeight = MediaQuery.sizeOf(dialogContext).height * 0.88;
+          final bottomSafe = MediaQuery.paddingOf(dialogContext).bottom;
+          final screenSize = MediaQuery.sizeOf(dialogContext);
+          final maxHeight = screenSize.height * 0.88;
+          final isSmall = screenSize.width < 360;
 
           return AnimatedPadding(
             duration: const Duration(milliseconds: 180),
             curve: Curves.easeOut,
             padding: EdgeInsets.only(bottom: bottomInset),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: maxHeight),
-              child: Container(
-                decoration: BoxDecoration(
-                  color: AppColors.cardSurface,
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(28),
-                  ),
-                  border: Border.all(color: AppColors.border, width: 1.2),
-                  boxShadow: AppColors.cardShadow,
+            child: Center(
+              heightFactor: 1.0,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: Responsive.maxSheetWidth,
+                  maxHeight: maxHeight,
                 ),
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: AppColors.cardSurface,
+                    borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(28),
+                    ),
+                    border: Border.all(color: AppColors.border, width: 1.2),
+                    boxShadow: AppColors.cardShadow,
+                  ),
+                  child: SingleChildScrollView(
+                    padding: EdgeInsets.fromLTRB(
+                      isSmall ? 16 : 20,
+                      12,
+                      isSmall ? 16 : 20,
+                      20 + bottomSafe,
+                    ),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -657,13 +730,64 @@ class _NorthstarScreenState extends State<NorthstarScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
-                              'Artwork Photo (Optional)',
-                              style: TextStyle(
-                                color: AppColors.textSecondary,
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w700,
-                              ),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                const Flexible(
+                                  child: Text(
+                                    'Artwork Photo *',
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: AppColors.textSecondary,
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                                if (isUploading)
+                                  const Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      SizedBox(
+                                        width: 12,
+                                        height: 12,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: AppColors.primary,
+                                        ),
+                                      ),
+                                      SizedBox(width: 6),
+                                      Text(
+                                        'Uploading...',
+                                        style: TextStyle(
+                                          color: AppColors.primary,
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ],
+                                  )
+                                else if (uploadedImageUrl != null)
+                                  const Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.check_circle_rounded,
+                                        size: 14,
+                                        color: AppColors.emerald,
+                                      ),
+                                      SizedBox(width: 4),
+                                      Text(
+                                        'Uploaded',
+                                        style: TextStyle(
+                                          color: AppColors.emerald,
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                              ],
                             ),
                             const SizedBox(height: 10),
                             if (pickedBytes != null) ...[
@@ -680,26 +804,29 @@ class _NorthstarScreenState extends State<NorthstarScreen> {
                                       gaplessPlayback: true,
                                     ),
                                   ),
-                                  InkWell(
-                                    onTap: () => setDialogState(() {
-                                      pickedImage = null;
-                                      pickedBytes = null;
-                                    }),
-                                    child: Container(
-                                      margin: const EdgeInsets.all(8),
-                                      padding: const EdgeInsets.all(5),
-                                      decoration: BoxDecoration(
-                                        color: AppColors.textPrimary
-                                            .withValues(alpha: 0.75),
-                                        shape: BoxShape.circle,
-                                      ),
-                                      child: const Icon(
-                                        Icons.close_rounded,
-                                        size: 16,
-                                        color: Colors.white,
+                                  if (!isUploading && !isSubmitting)
+                                    InkWell(
+                                      onTap: () => setDialogState(() {
+                                        pickedImage = null;
+                                        pickedBytes = null;
+                                        uploadedImageUrl = null;
+                                        uploadError = null;
+                                      }),
+                                      child: Container(
+                                        margin: const EdgeInsets.all(8),
+                                        padding: const EdgeInsets.all(5),
+                                        decoration: BoxDecoration(
+                                          color: AppColors.textPrimary
+                                              .withValues(alpha: 0.75),
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: const Icon(
+                                          Icons.close_rounded,
+                                          size: 16,
+                                          color: Colors.white,
+                                        ),
                                       ),
                                     ),
-                                  ),
                                 ],
                               ),
                               const SizedBox(height: 10),
@@ -708,8 +835,10 @@ class _NorthstarScreenState extends State<NorthstarScreen> {
                               children: [
                                 Expanded(
                                   child: OutlinedButton.icon(
-                                    onPressed: () =>
-                                        selectImage(ImageSource.gallery),
+                                    onPressed: (isUploading || isSubmitting)
+                                        ? null
+                                        : () =>
+                                            selectImage(ImageSource.gallery),
                                     icon: const Icon(
                                       Icons.photo_library_outlined,
                                       size: 17,
@@ -742,38 +871,69 @@ class _NorthstarScreenState extends State<NorthstarScreen> {
                                   ),
                                 ),
                                 const SizedBox(width: 10),
-                                OutlinedButton.icon(
-                                  onPressed: () =>
-                                      selectImage(ImageSource.camera),
-                                  icon: const Icon(
-                                    Icons.camera_alt_outlined,
-                                    size: 17,
-                                    color: AppColors.primary,
-                                  ),
-                                  label: const Text(
-                                    'Camera',
-                                    style: TextStyle(
-                                      color: AppColors.textPrimary,
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w700,
+                                Flexible(
+                                  child: OutlinedButton.icon(
+                                    onPressed: (isUploading || isSubmitting)
+                                        ? null
+                                        : () => selectImage(ImageSource.camera),
+                                    icon: const Icon(
+                                      Icons.camera_alt_outlined,
+                                      size: 17,
+                                      color: AppColors.primary,
                                     ),
-                                  ),
-                                  style: OutlinedButton.styleFrom(
-                                    backgroundColor: AppColors.cardSurface,
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 12,
-                                      horizontal: 14,
+                                    label: const Text(
+                                      'Camera',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: AppColors.textPrimary,
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w700,
+                                      ),
                                     ),
-                                    side: const BorderSide(
-                                      color: AppColors.border,
-                                    ),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12),
+                                    style: OutlinedButton.styleFrom(
+                                      backgroundColor: AppColors.cardSurface,
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 12,
+                                        horizontal: 14,
+                                      ),
+                                      side: const BorderSide(
+                                        color: AppColors.border,
+                                      ),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
                                     ),
                                   ),
                                 ),
                               ],
                             ),
+                            if (uploadError != null) ...[
+                              const SizedBox(height: 10),
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 9,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.error.withValues(alpha: 0.08),
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(
+                                    color:
+                                        AppColors.error.withValues(alpha: 0.35),
+                                  ),
+                                ),
+                                child: Text(
+                                  uploadError!,
+                                  style: const TextStyle(
+                                    color: AppColors.error,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ],
                         ),
                       ),
@@ -815,101 +975,135 @@ class _NorthstarScreenState extends State<NorthstarScreen> {
                                 boxShadow: AppColors.smallShadow,
                               ),
                               child: ElevatedButton(
-                                onPressed: () async {
-                                  if (!(formKey.currentState?.validate() ??
-                                      false)) {
-                                    return;
-                                  }
-                                  final amt = num.tryParse(
-                                    _amountController.text.trim(),
-                                  );
-                                  final name =
-                                      _productNameController.text.trim();
-                                  if (amt == null || name.isEmpty) return;
-
-                                  final imagePath = pickedImage?.path;
-                                  final imageBytes = pickedBytes;
-
-                                  Navigator.pop(ctx);
-                                  final today = DateTime.now()
-                                      .toIso8601String()
-                                      .split('T')[0];
-
-                                  final cKey = _contentKey(
-                                    name: name,
-                                    amount: amt,
-                                    date: today,
-                                  );
-                                  if (imagePath != null || imageBytes != null) {
-                                    _enqueueImageCache(
-                                      cKey,
-                                      bytes: imageBytes,
-                                      path: imagePath,
-                                    );
-                                  }
-
-                                  final success = await context
-                                      .read<StatsProvider>()
-                                      .addSale(
-                                        amount: amt,
-                                        productName: name,
-                                        date: today,
-                                      );
-
-                                  if (success &&
-                                      mounted &&
-                                      (imagePath != null ||
-                                          imageBytes != null)) {
-                                    final sales = context
-                                        .read<StatsProvider>()
-                                        .stats
-                                        ?.salesRecords;
-                                    if (sales is List) {
-                                      for (final entry in sales.whereType()) {
-                                        final entryKey = _contentKey(
-                                          name:
-                                              entry['productName']?.toString() ??
-                                                  '',
-                                          amount: entry['amount'],
-                                          date:
-                                              entry['date']?.toString() ?? '',
-                                        );
-                                        if (entryKey == cKey) {
-                                          for (final k
-                                              in _allKeysForSale(entry)) {
-                                            _enqueueImageCache(
-                                              k,
-                                              bytes: imageBytes,
-                                              path: imagePath,
-                                            );
-                                          }
-                                          if (imagePath != null &&
-                                              imagePath.isNotEmpty) {
-                                            entry['imagePath'] ??= imagePath;
-                                          }
+                                onPressed: (isUploading || isSubmitting)
+                                    ? null
+                                    : () async {
+                                        if (!(formKey.currentState
+                                                ?.validate() ??
+                                            false)) {
+                                          return;
                                         }
-                                      }
-                                    }
-                                    setState(() {});
-                                  }
+                                        final amt = num.tryParse(
+                                          _amountController.text.trim(),
+                                        );
+                                        final name =
+                                            _productNameController.text.trim();
+                                        if (amt == null || name.isEmpty) return;
 
-                                  _amountController.clear();
-                                  _productNameController.clear();
+                                        if (uploadedImageUrl == null ||
+                                            uploadedImageUrl!.isEmpty) {
+                                          setDialogState(() {
+                                            uploadError =
+                                                'Please upload an artwork photo.';
+                                          });
+                                          return;
+                                        }
 
-                                  if (success && mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text(
-                                          '🎉 Sale logged! +100 XP awarded to your profile!',
-                                        ),
-                                        backgroundColor: AppColors.emerald,
-                                      ),
-                                    );
-                                  }
-                                },
+                                        final imagePath = pickedImage?.path;
+                                        final imageBytes = pickedBytes;
+                                        final statsProvider =
+                                            context.read<StatsProvider>();
+
+                                        setDialogState(() {
+                                          isSubmitting = true;
+                                          uploadError = null;
+                                        });
+
+                                        final today = DateTime.now()
+                                            .toIso8601String()
+                                            .split('T')[0];
+
+                                        final cKey = _contentKey(
+                                          name: name,
+                                          amount: amt,
+                                          date: today,
+                                        );
+                                        if (imagePath != null ||
+                                            imageBytes != null) {
+                                          _enqueueImageCache(
+                                            cKey,
+                                            bytes: imageBytes,
+                                            path: imagePath,
+                                          );
+                                        }
+
+                                        final success =
+                                            await statsProvider.addSale(
+                                          amount: amt,
+                                          productName: name,
+                                          date: today,
+                                          imageUrl: uploadedImageUrl,
+                                        );
+
+                                        if (!success) {
+                                          if (ctx.mounted) {
+                                            setDialogState(() {
+                                              isSubmitting = false;
+                                              uploadError =
+                                                  'Failed to log sale. Please try again.';
+                                            });
+                                          }
+                                          return;
+                                        }
+
+                                        if (ctx.mounted) {
+                                          Navigator.pop(ctx);
+                                        }
+
+                                        if (mounted &&
+                                            (imagePath != null ||
+                                                imageBytes != null)) {
+                                          final sales = statsProvider
+                                              .stats
+                                              ?.salesRecords;
+                                          if (sales is List) {
+                                            for (final entry
+                                                in sales.whereType()) {
+                                              final entryKey = _contentKey(
+                                                name: entry['productName']
+                                                        ?.toString() ??
+                                                    '',
+                                                amount: entry['amount'],
+                                                date: entry['date']
+                                                        ?.toString() ??
+                                                    '',
+                                              );
+                                              if (entryKey == cKey) {
+                                                for (final k in _allKeysForSale(
+                                                    entry)) {
+                                                  _enqueueImageCache(
+                                                    k,
+                                                    bytes: imageBytes,
+                                                    path: imagePath,
+                                                  );
+                                                }
+                                                if (imagePath != null &&
+                                                    imagePath.isNotEmpty) {
+                                                  entry['imagePath'] ??=
+                                                      imagePath;
+                                                }
+                                              }
+                                            }
+                                          }
+                                          setState(() {});
+                                        }
+
+                                        _amountController.clear();
+                                        _productNameController.clear();
+
+                                        if (context.mounted) {
+                                          AppSnackBar.show(
+                                            context,
+                                            message:
+                                                'Sale logged! +100 XP awarded to your profile!',
+                                            type: AppSnackBarType.success,
+                                          );
+                                        }
+                                      },
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: Colors.transparent,
                                   shadowColor: Colors.transparent,
+                                  disabledBackgroundColor: Colors.transparent,
                                   foregroundColor: Colors.white,
                                   elevation: 0,
                                   padding:
@@ -918,13 +1112,22 @@ class _NorthstarScreenState extends State<NorthstarScreen> {
                                     borderRadius: BorderRadius.circular(14),
                                   ),
                                 ),
-                                child: const Text(
-                                  'Save Sale',
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 14.5,
-                                  ),
-                                ),
+                                child: isSubmitting
+                                    ? const SizedBox(
+                                        width: 20,
+                                        height: 20,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2.2,
+                                          color: Colors.white,
+                                        ),
+                                      )
+                                    : const Text(
+                                        'Save Sale',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 14.5,
+                                        ),
+                                      ),
                               ),
                             ),
                           ),
@@ -934,11 +1137,12 @@ class _NorthstarScreenState extends State<NorthstarScreen> {
                   ),
                 ),
               ),
+              ),
             ),
           );
         },
       ),
-    );
+    ).whenComplete(() => restoreBottomBar?.call());
   }
 
   @override
